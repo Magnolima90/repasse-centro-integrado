@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <style>
-  /* Layout: editor de repasse à esquerda (fixo ao rolar), folha do relatório à direita.
+  /* Layout: editor de repasse à esquerda (fixo ao rolar), pré-visualização A4 à direita.
      A folha do relatório é sempre "papel" claro; o editor segue o tema do usuário. */
   :root{
     --bg:#eceef2;
@@ -20,12 +20,16 @@
     --warn-bg:#fff4d6; --warn-fg:#8a5d00;
     --focus:#e11c26;
     --shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);
-    /* papel do relatório: tema único (documento impresso) */
-    --paper:#ffffff; --paper-ink:#1b1d22; --paper-muted:#666c76; --paper-line:#e9eaee; --paper-zebra:#f8f8fa;
-    --paper-head:#24262b; --paper-head-ink:#ffffff;
     --font-ui:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
     --font-mono:"IBM Plex Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
     --radius:12px;
+    /* papel do relatório (padrão do documento institucional) */
+    --rep-red:#ed1c24;
+    --rep-ink:#111214;
+    --rep-muted:#5f646d;
+    --rep-line:#dedfe3;
+    --rep-head:#f2f2f3;
+    --rep-font:Arial,"Helvetica Neue",Helvetica,"Liberation Sans",sans-serif;
   }
   @media (prefers-color-scheme: dark){
     :root:not([data-theme="light"]){
@@ -68,16 +72,17 @@
   .sync-status.pending .dot{animation:pulse 1s ease-in-out infinite;}
   @keyframes pulse{50%{opacity:.3}}
 
-  .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:9px;padding:8px 13px;font-size:13px;font-weight:600;background:var(--surface);color:var(--text);}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--border);border-radius:9px;padding:8px 13px;font-size:13px;font-weight:600;background:var(--surface);color:var(--text);}
   .btn:hover{background:var(--surface-2);}
   .btn svg{width:15px;height:15px;flex-shrink:0;}
   .btn-primary{background:var(--brand-red);color:#fff;border-color:var(--brand-red);}
   .btn-primary:hover{background:var(--brand-red-dark);border-color:var(--brand-red-dark);}
   .btn-ghost-danger{color:var(--brand-red-dark);}
   .btn-sm{padding:5px 9px;font-size:12px;border-radius:7px;}
+  .btn-xs{padding:3px 8px;font-size:11.5px;border-radius:6px;}
   .btn:disabled{opacity:.5;cursor:not-allowed;}
+  .btn.confirming{background:var(--brand-red);border-color:var(--brand-red);color:#fff;}
 
-  /* confirmação de novo relatório (sem confirm(), que o visualizador bloqueia) */
   .confirm-bar{background:var(--brand-red-soft);border-bottom:1px solid var(--border);padding:10px 18px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;font-size:13px;}
   .confirm-bar strong{color:var(--brand-red-dark);}
 
@@ -87,28 +92,48 @@
   .tabs-mobile button{flex:1;border:none;background:transparent;padding:8px;border-radius:7px;font-size:13px;font-weight:700;color:var(--text-muted);}
   .tabs-mobile button.active{background:var(--surface);color:var(--brand-red);box-shadow:var(--shadow);}
 
-  main{max-width:1440px;margin:0 auto;padding:18px;display:grid;grid-template-columns:minmax(320px,440px) minmax(0,1fr);gap:18px;align-items:start;}
+  main{max-width:1480px;margin:0 auto;padding:18px;display:grid;grid-template-columns:minmax(340px,470px) minmax(0,1fr);gap:18px;align-items:start;}
   .panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);min-width:0;}
 
   /* ---------- editor ---------- */
   #editorPanel{position:sticky;top:calc(env(safe-area-inset-top,0px) + 74px);max-height:calc(100vh - 92px);overflow-y:auto;}
-  .section{border-bottom:1px solid var(--border);}
+
+  /* painel de indicadores do editor */
+  .dash{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:14px 14px 10px;}
+  .dash-tile{border:1px solid var(--border);border-radius:9px;padding:8px 10px;background:var(--surface);text-align:left;display:flex;flex-direction:column;gap:2px;}
+  .dash-tile:hover{border-color:var(--brand-red);}
+  .dash-tile .n{font-family:var(--font-mono);font-size:20px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums;}
+  .dash-tile .l{font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-muted);font-weight:600;}
+  .dash-tile.alert .n{color:var(--brand-red);}
+  .dash-tile.zero .n{color:var(--text-muted);opacity:.7;}
+
+  /* menu de categorias */
+  .cat-nav{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--border);padding:8px 14px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;}
+  .cat-nav button{flex-shrink:0;border:1px solid var(--border);background:var(--surface-2);border-radius:99px;padding:4px 10px;font-size:12px;font-weight:600;color:var(--text-muted);white-space:nowrap;}
+  .cat-nav button:hover{color:var(--brand-red);border-color:var(--brand-red);}
+
+  .section{border-bottom:1px solid var(--border);scroll-margin-top:52px;}
   .section:last-child{border-bottom:none;}
   .section > summary{list-style:none;display:flex;align-items:center;gap:8px;padding:13px 18px;cursor:pointer;user-select:none;}
   .section > summary::-webkit-details-marker{display:none;}
   .section > summary::before{content:"";width:7px;height:7px;border-right:2px solid var(--text-muted);border-bottom:2px solid var(--text-muted);transform:rotate(-45deg);transition:transform .15s;flex-shrink:0;margin-right:2px;}
   .section[open] > summary::before{transform:rotate(45deg);}
   .section > summary h3{font-size:12px;margin:0;text-transform:uppercase;letter-spacing:.05em;color:var(--brand-red-dark);font-weight:700;flex:1;}
+  .section > summary h3 .num{font-family:var(--font-mono);color:var(--text-muted);margin-right:4px;font-weight:600;}
   .count{font-family:var(--font-mono);font-size:11.5px;font-weight:600;min-width:24px;text-align:center;padding:2px 7px;border-radius:99px;background:var(--surface-2);color:var(--text-muted);font-variant-numeric:tabular-nums;}
   .count.has{background:var(--brand-red-soft);color:var(--brand-red-dark);}
   .section-body{padding:0 18px 16px;}
   .hint{font-size:12px;color:var(--text-muted);margin:0 0 8px;line-height:1.4;}
+  .sub-title{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--text-muted);margin:14px 0 8px;}
 
   .field{display:flex;flex-direction:column;gap:5px;margin-bottom:10px;}
   .field label,.field .label{font-size:12px;font-weight:600;color:var(--text-muted);}
-  .field input{border:1px solid var(--border);background:var(--surface);border-radius:8px;padding:8px 10px;font-size:13.5px;width:100%;}
+  .field input,.field select,.re-form input{border:1px solid var(--border);background:var(--surface);border-radius:8px;padding:8px 10px;font-size:13.5px;width:100%;min-width:0;}
   .field-row{display:flex;gap:10px;flex-wrap:wrap;}
   .field-row .field{flex:1;min-width:130px;}
+  .field-head{display:flex;justify-content:space-between;align-items:center;gap:8px;}
+  .input-with-btn{display:flex;gap:6px;}
+  .input-with-btn input{flex:1;}
 
   .paste-field{border:1px solid var(--border);background:var(--surface);border-radius:8px;padding:9px 10px;font-size:13.5px;width:100%;resize:vertical;min-height:80px;max-height:340px;line-height:1.5;field-sizing:content;}
   .paste-field.short{min-height:48px;}
@@ -116,6 +141,7 @@
   .paste-field:read-only{background:var(--surface-2);color:var(--text-muted);}
 
   .doc-store{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:pre;}
+  .evidence-store{display:none;}
 
   .photo-editor{display:flex;align-items:center;gap:12px;}
   .photo-editor img{width:70px;height:70px;object-fit:cover;border-radius:9px;border:1px solid var(--border);}
@@ -123,108 +149,217 @@
   #teamPhotoImg[src] + .photo-placeholder{display:none;}
   .photo-placeholder{width:70px;height:70px;border-radius:9px;background:var(--surface-2);display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:11px;text-align:center;border:1px dashed var(--border);}
 
-  /* ---------- folha do relatório (sempre papel claro) ---------- */
-  #previewPanel{padding:0;overflow:hidden;background:var(--paper);}
-  .report-doc{background:var(--paper);color:var(--paper-ink);font-size:13.5px;}
-  .rep-header{padding:22px 26px 16px;display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:3px solid var(--brand-red);}
-  .rep-logo{font-size:22px;font-weight:700;letter-spacing:-.02em;display:flex;align-items:center;gap:8px;}
-  .rep-logo img{width:34px;height:auto;}
-  .rep-logo .rede{color:#2a2a2a;}
-  .rep-logo .prime{color:#e11c26;}
-  .rep-cert{width:46px;height:46px;border-radius:50%;border:2px solid #d9d9de;display:flex;align-items:center;justify-content:center;font-size:8px;line-height:1.2;color:var(--paper-muted);text-align:center;flex-shrink:0;}
-  .rep-title-block{padding:16px 26px 6px;}
-  .rep-title-block h1{font-size:21px;margin:0 0 4px;text-wrap:balance;}
-  .rep-title-block p{font-size:13px;color:var(--paper-muted);margin:0;}
-  .rep-title-block p b{color:var(--paper-ink);font-weight:600;}
+  /* ---------- formulário de linhas (O.S. e pendências) ---------- */
+  .row-editor{border:1px solid var(--border);border-radius:10px;background:var(--surface-2);padding:10px;margin-bottom:10px;}
+  .re-form{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;}
+  .re-form .re-f{display:flex;flex-direction:column;gap:3px;min-width:0;}
+  .re-form .re-f label{font-size:11px;font-weight:600;color:var(--text-muted);}
+  .re-form input::placeholder,.field input::placeholder,.evid-item input::placeholder{color:var(--text-muted);opacity:.55;font-style:italic;}
+  .re-f.w-xs{grid-column:span 2;} .re-f.w-md{grid-column:span 3;} .re-f.w-lg{grid-column:span 4;} .re-f.w-full{grid-column:1 / -1;}
+  .re-actions-row{display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap;}
+  .re-error{font-size:12px;color:var(--brand-red-dark);font-weight:600;}
+  .re-list{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:5px;max-height:320px;overflow-y:auto;}
+  .re-list li{display:flex;gap:8px;align-items:flex-start;justify-content:space-between;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px 8px;font-size:12.5px;line-height:1.4;}
+  .re-list li.editing{border-color:var(--brand-red);box-shadow:0 0 0 1px var(--brand-red);}
+  .re-list li.raw .re-main{color:var(--text-muted);}
+  .re-main{min-width:0;flex:1;}
+  .re-sub{display:block;font-size:11.5px;color:var(--text-muted);}
+  .re-btns{display:flex;gap:4px;flex-shrink:0;}
+  .re-empty{font-size:12px;color:var(--text-muted);margin:8px 0 0;font-style:italic;}
+  .tag{display:inline-block;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:99px;background:var(--surface-2);color:var(--text-muted);border:1px solid var(--border);}
+  .os-chip{font-family:var(--font-mono);font-size:11.5px;font-weight:600;background:var(--surface-2);border:1px solid var(--border);border-radius:4px;padding:0 5px;margin-right:4px;}
+  .raw-toggle{margin-top:4px;}
+  .raw-toggle > summary{font-size:12px;font-weight:600;color:var(--text-muted);cursor:pointer;padding:4px 0;}
+  .raw-toggle[open] > summary{margin-bottom:6px;}
+  /* o campo de texto não sai do lugar (é parte do documento compartilhado): só é escondido */
+  .raw-toggle:not([open]) + .paste-field{display:none;}
 
-  .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;margin:14px 26px 22px;border:1px solid var(--paper-line);border-radius:8px;overflow:hidden;}
-  .kpi{padding:10px 12px;border-right:1px solid var(--paper-line);}
-  .kpi:last-child{border-right:none;}
-  .kpi .n{font-family:var(--font-mono);font-size:22px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums;}
-  .kpi .l{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--paper-muted);margin-top:3px;line-height:1.25;}
+  /* ---------- evidências ---------- */
+  .evid-list{display:flex;flex-direction:column;gap:8px;margin-top:10px;}
+  .evid-item{display:flex;gap:10px;align-items:center;border:1px solid var(--border);border-radius:9px;padding:6px;background:var(--surface);}
+  .evid-item img{width:64px;height:64px;object-fit:cover;border-radius:6px;flex-shrink:0;}
+  .evid-item input{flex:1;min-width:0;border:1px solid var(--border);background:var(--surface);border-radius:7px;padding:7px 9px;font-size:13px;}
+
+  /* ---------- pré-visualização (folha A4) ---------- */
+  #previewPanel{padding:0;overflow:hidden;background:var(--surface-2);}
+  .preview-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--border);background:var(--surface);font-size:12px;color:var(--text-muted);font-weight:600;flex-wrap:wrap;}
+  .preview-stage{padding:20px;overflow-x:auto;}
+  .paper{max-width:820px;margin:0 auto;background:#fff;box-shadow:0 2px 10px rgba(16,24,40,.12),0 0 0 1px rgba(16,24,40,.05);}
+
+  /* ---------- relatório (padrão institucional) ---------- */
+  .report-doc{background:#fff;color:var(--rep-ink);font-family:var(--rep-font);font-size:13.5px;line-height:1.45;color-scheme:light;}
+  .report-doc *{box-sizing:border-box;}
+  .rep-frame{width:100%;border-collapse:collapse;border-spacing:0;table-layout:fixed;}
+  .rep-frame > thead > tr > td,.rep-frame > tbody > tr > td,.rep-frame > tfoot > tr > td{padding:0;border:none;vertical-align:top;}
+  .rep-body{padding:0 26px 10px;}
+
+  .rep-header{display:flex;align-items:center;justify-content:center;gap:20px;padding:22px 26px 18px;}
+  .rep-brand{display:flex;flex-direction:column;align-items:center;}
+  .rep-brand img{width:74px;height:auto;display:block;}
+  .rep-wordmark{font-size:22px;line-height:1;color:#3b3d42;letter-spacing:-.02em;margin-top:3px;}
+  .rep-wordmark b{color:#101114;font-weight:800;}
+  .rep-since{align-self:flex-end;font-size:7.5px;color:#3b3d42;margin-top:1px;}
+  .rep-since b{font-weight:800;}
+  .rep-divider{width:1px;align-self:stretch;max-height:62px;background:#c8c9cd;}
+  .rep-tagline{font-size:11px;letter-spacing:.05em;color:#4a4d54;line-height:1.35;}
+
+  .rep-title{margin:14px 0 12px;}
+  .rep-title h1{font-size:27px;line-height:1.15;margin:0 0 4px;font-weight:700;color:#000;}
+  .rep-title p{font-size:14px;margin:0;color:#1d1f23;}
+
+  .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--rep-line);border-left:1px solid var(--rep-line);margin-bottom:14px;}
+  .kpi{padding:10px 12px 9px;border-right:1px solid var(--rep-line);border-bottom:1px solid var(--rep-line);}
+  .kpi .n{font-size:30px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums;color:#000;}
+  .kpi .l{font-size:12px;text-transform:uppercase;letter-spacing:.02em;color:#1d1f23;margin-top:10px;}
   .kpi.alert .n{color:#c8141d;}
-  .kpi.zero .n{color:#a5a9b1;}
 
-  .rep-section{padding:0 26px 20px;break-inside:avoid-page;}
-  .rep-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--brand-red);color:#fff;font-weight:700;font-size:12.5px;padding:8px 14px;border-radius:6px 6px 0 0;text-transform:uppercase;letter-spacing:.04em;}
-  .rep-bar .tally{font-family:var(--font-mono);font-weight:600;background:rgba(255,255,255,.2);padding:1px 8px;border-radius:99px;font-size:11.5px;letter-spacing:0;}
-  .rep-box{border:1px solid var(--paper-line);border-top:none;border-radius:0 0 6px 6px;padding:14px 16px;}
-  .rep-box ul{margin:0;padding-left:18px;}
-  .rep-box li{margin-bottom:6px;line-height:1.5;}
-  .rep-box li::marker{color:#e11c26;}
-  .rep-box li b{font-weight:600;}
-  .rep-subheading{font-weight:700;color:#b5151d;font-size:12px;text-transform:uppercase;letter-spacing:.04em;margin:0 0 8px;display:flex;gap:8px;align-items:center;}
-  .rep-note{font-size:12.5px;color:var(--paper-muted);margin:10px 0 0;padding-left:10px;border-left:2px solid var(--paper-line);}
-  .os{font-family:var(--font-mono);font-size:11.5px;font-weight:600;white-space:nowrap;background:#f1f2f5;color:#2b2e35;border:1px solid #e1e3e8;padding:0 5px;border-radius:4px;}
-  .muted{color:var(--paper-muted);}
+  .rep-section{margin-bottom:14px;}
+  .rep-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--rep-red);color:#fff;font-weight:700;font-size:14px;padding:11px 32px 11px 10px;text-transform:uppercase;letter-spacing:.01em;}
+  .rep-bar .tally{font-variant-numeric:tabular-nums;font-size:13.5px;}
+  .rep-box{padding:10px 0 2px;}
+  .rep-list{list-style:none;margin:0;padding:0;}
+  .rep-list li{margin:0 0 7px;padding-left:9px;text-indent:-9px;line-height:1.45;}
+  .rep-list li::before{content:"• ";}
+  .rep-list li b{font-weight:700;}
+  .rep-sub{font-size:13.5px;text-transform:uppercase;margin:4px 0 6px;color:#000;}
+  .rep-sub + .rep-list,.rep-sub + .empty-note{margin-bottom:10px;}
+  .rep-note{font-size:13px;color:var(--rep-muted);margin:6px 0 0;padding-left:10px;border-left:2px solid var(--rep-line);}
+  .os{font-weight:700;white-space:nowrap;}
+  .muted{color:var(--rep-muted);}
+  .empty-note{color:#1d1f23;margin:0 0 4px;}
+
+  .pmeta{display:inline-block;text-indent:0;margin-left:6px;font-size:11px;font-weight:700;padding:0 6px;border-radius:3px;background:#f1f2f4;color:#3a3d44;border:1px solid #e2e3e7;vertical-align:1px;}
+  .pmeta.crit{background:#fde8e8;color:#b5151d;border-color:#f6c8c8;}
+  .pmeta.wait{background:#fff4d6;color:#7a5200;border-color:#f1dfa6;}
+  .pmeta.prog{background:#e8f0fb;color:#1f4f8f;border-color:#c9dbf3;}
+  .pmeta.done{background:#e3f3e8;color:#13753a;border-color:#c3e5cf;}
 
   .table-wrap{overflow-x:auto;}
-  .rep-table{width:100%;border-collapse:collapse;font-size:12.5px;}
-  .rep-table th{background:var(--paper-head);color:var(--paper-head-ink);text-align:left;padding:7px 10px;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;font-weight:600;}
-  .rep-table td{padding:7px 10px;border-bottom:1px solid var(--paper-line);vertical-align:top;}
-  .rep-table tr:nth-child(even) td{background:var(--paper-zebra);}
-  .rep-table td.num{font-family:var(--font-mono);font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums;}
-  .rep-table td.r{text-align:right;}
-  .flag{display:inline-block;margin-left:6px;font-family:var(--font-ui);font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#b5151d;background:#fdecec;border-radius:3px;padding:1px 4px;vertical-align:1px;}
+  .rep-table{width:100%;border-collapse:collapse;font-size:13px;}
+  .rep-table th{background:var(--rep-head);color:#1d1f23;text-align:left;padding:9px 9px;font-weight:400;border:1px solid var(--rep-line);}
+  .rep-table td{padding:9px 9px;border:1px solid var(--rep-line);vertical-align:top;}
+  .rep-table td.num{white-space:nowrap;font-variant-numeric:tabular-nums;}
+  .rep-table td.r,.rep-table th.r{text-align:right;}
+  .rep-table td.label{width:185px;}
+  .flag{display:inline-block;margin-left:5px;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:#b5151d;background:#fdecec;border-radius:3px;padding:1px 4px;vertical-align:1px;}
+  .st{display:inline-block;font-size:11.5px;font-weight:700;padding:1px 7px;border-radius:99px;background:#f1f2f4;color:#3a3d44;white-space:nowrap;}
+  .st.open{background:#fdecec;color:#b5151d;}
+  .st.done{background:#e3f3e8;color:#13753a;}
+  .st.wait{background:#fff4d6;color:#7a5200;}
+  .st.prog{background:#e8f0fb;color:#1f4f8f;}
 
-  .split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:14px;}
-  .base-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px;}
-  .base-item{display:flex;justify-content:space-between;gap:8px;align-items:center;border:1px solid var(--paper-line);border-radius:6px;padding:6px 9px;font-size:12.5px;}
+  .split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px;}
+  .split .rep-table{font-size:12px;}
+  .split .rep-table th,.split .rep-table td{padding:6px 8px;}
+  .base-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px;margin-bottom:10px;}
+  .base-item{display:flex;justify-content:space-between;gap:8px;align-items:center;border:1px solid var(--rep-line);padding:6px 9px;font-size:13px;}
+  .bases-total{display:flex;gap:18px;flex-wrap:wrap;border-top:1px solid var(--rep-line);padding-top:8px;margin-top:4px;font-size:13px;}
 
-  .rep-team-photo{text-align:center;margin:14px 0 4px;}
-  .rep-team-photo img{max-width:280px;width:100%;border-radius:8px;border:1px solid var(--paper-line);}
-  .rep-team-photo p{font-size:11.5px;color:var(--paper-muted);margin:6px 0 0;}
+  .rep-team-photo{text-align:center;margin:12px 0 2px;}
+  .rep-team-photo img{max-width:285px;width:100%;display:block;margin:0 auto;}
+  .rep-team-photo p{font-size:13px;margin:4px 0 0;}
 
-  .rep-highlight{background:#fdf1f1;border:1px solid #f4cccc;border-radius:8px;padding:12px 14px;margin-bottom:10px;}
-  .rep-highlight:last-child{margin-bottom:0;}
-  .rep-highlight .h-title{font-weight:700;color:#b5151d;font-size:12.5px;text-transform:uppercase;letter-spacing:.03em;margin-bottom:6px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
-  .rep-highlight .h-text{font-size:13px;line-height:1.55;}
-  .due{font-size:10.5px;font-weight:700;letter-spacing:.03em;padding:2px 7px;border-radius:99px;text-transform:none;}
+  .rep-lembrete{margin:0 0 10px;}
+  .rep-lembrete:last-child{margin-bottom:0;}
+  .rep-lembrete .h-title{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 6px;}
+  .rep-lembrete .h-text p{margin:0 0 6px;}
+  .due{font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:99px;}
   .due.late{background:#c8141d;color:#fff;}
   .due.soon{background:#ffe7a6;color:#6b4800;}
   .due.ok{background:#e3f3e8;color:#13753a;}
 
-  .rep-footer{background:#e11c26;color:#fff;text-align:center;font-weight:700;letter-spacing:.05em;padding:12px;font-size:13px;margin-top:6px;}
-  .rep-footer-info{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:14px 26px;font-size:11px;color:var(--paper-muted);}
-  .empty-note{color:var(--paper-muted);font-style:italic;margin:0;}
+  .evid-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
+  .rep-figure{margin:0;border:1px solid var(--rep-line);padding:6px;break-inside:avoid;page-break-inside:avoid;}
+  .rep-figure img{display:block;width:100%;max-height:300px;object-fit:contain;background:#fafafa;}
+  .rep-figure figcaption{font-size:12px;margin-top:5px;color:#1d1f23;}
+  .rep-figure figcaption b{color:var(--rep-red);}
+
+  .rep-page-footer{text-align:center;font-size:11px;line-height:1.4;color:#1d1f23;padding:10px 26px 14px;margin-top:10px;}
+  .rep-footer-line{width:86%;margin:0 auto 8px;border-top:1px solid #e3c4c6;}
+  .rep-page-footer strong{display:block;font-size:13px;color:#000;}
+
+  /* ---------- histórico ---------- */
+  .drawer-backdrop{position:fixed;inset:0;z-index:150;background:rgba(10,12,16,.45);display:flex;justify-content:flex-end;}
+  .drawer{width:min(560px,100%);height:100%;background:var(--surface);display:flex;flex-direction:column;box-shadow:-8px 0 30px rgba(0,0,0,.2);}
+  .drawer-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--border);padding-top:calc(14px + env(safe-area-inset-top,0px));}
+  .drawer-head h2{font-size:16px;margin:0;}
+  .drawer-head p{font-size:12px;color:var(--text-muted);margin:2px 0 0;}
+  .drawer-filters{padding:12px 18px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:8px;}
+  .drawer-filters input,.drawer-filters select{border:1px solid var(--border);background:var(--surface);border-radius:8px;padding:8px 10px;font-size:13.5px;width:100%;min-width:0;}
+  .drawer-filters .field-row{gap:8px;flex-wrap:nowrap;}
+  .hist-list{flex:1;overflow-y:auto;padding:12px 18px;display:flex;flex-direction:column;gap:8px;}
+  .hist-item{border:1px solid var(--border);border-radius:10px;padding:10px 12px;display:flex;gap:10px;justify-content:space-between;align-items:flex-start;}
+  .hist-item.current{border-color:var(--brand-red);}
+  .hist-item h4{margin:0;font-size:14px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;}
+  .hist-item .meta{font-size:12px;color:var(--text-muted);margin-top:3px;}
+  .hist-item .snip{font-size:12px;margin-top:5px;background:var(--surface-2);border-radius:6px;padding:4px 7px;}
+  .hist-item mark{background:#ffe7a6;color:inherit;border-radius:2px;}
+  .hist-actions{display:flex;flex-direction:column;gap:5px;flex-shrink:0;}
+  .hist-confirm{margin:0 18px;margin-top:12px;background:var(--brand-red-soft);border-radius:9px;padding:10px 12px;font-size:13px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
+  .drawer-foot{display:flex;gap:8px;flex-wrap:wrap;padding:12px 18px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--border);}
+  .hist-empty{color:var(--text-muted);font-size:13px;text-align:center;padding:30px 10px;}
 
   .toast{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:#1f2430;color:#fff;padding:10px 18px;border-radius:9px;font-size:13.5px;font-weight:600;z-index:200;box-shadow:0 8px 24px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .2s ease;max-width:calc(100% - 32px);text-align:center;}
   .toast.show{opacity:1;}
 
   [artifact-sync-state="off"] .paste-field{background:var(--surface-2);}
 
-  @media (max-width:1100px){
-    .kpis{grid-template-columns:repeat(3,minmax(0,1fr));}
-    .kpi:nth-child(3){border-right:none;}
-    .kpi:nth-child(-n+3){border-bottom:1px solid var(--paper-line);}
-  }
   @media (max-width:960px){
     main{grid-template-columns:minmax(0,1fr);}
     .tabs-mobile{display:flex;}
     #editorPanel{position:static;max-height:none;}
     main[data-local-view="preview"] #editorPanel{display:none;}
     main[data-local-view="edit"] #previewPanel{display:none;}
+    .cat-nav{position:static;}
   }
   @media (max-width:600px){
     header.topbar{padding:10px 16px;}
-    main{padding:14px 16px;}
-    .tabs-mobile{margin:12px 16px 0;}
+    main{padding:14px 12px;}
+    .tabs-mobile{margin:12px 12px 0;}
     .btn .lbl-long{display:none;}
-    .rep-header,.rep-title-block,.rep-section,.rep-footer-info{padding-left:16px;padding-right:16px;}
-    .kpis{margin-left:16px;margin-right:16px;grid-template-columns:repeat(2,minmax(0,1fr));}
-    .kpi{border-right:1px solid var(--paper-line)!important;border-bottom:1px solid var(--paper-line);}
-    .kpi:nth-child(2n){border-right:none!important;}
-    .kpi:nth-last-child(-n+2){border-bottom:none;}
-    .split{grid-template-columns:minmax(0,1fr);}
+    .preview-stage{padding:10px;}
+    .rep-header{padding:16px 14px 12px;gap:12px;}
+    .rep-brand img{width:58px;}
+    .rep-wordmark{font-size:18px;}
+    .rep-body,.rep-page-footer{padding-left:14px;padding-right:14px;}
+    .rep-title h1{font-size:21px;}
+    .kpi .n{font-size:24px;}
+    .kpi .l{font-size:10.5px;margin-top:6px;}
+    .rep-table td.label{width:110px;}
+    .split,.evid-grid{grid-template-columns:minmax(0,1fr);}
+    .re-form{grid-template-columns:repeat(2,minmax(0,1fr));}
+    .re-f.w-xs{grid-column:span 1;} .re-f.w-md,.re-f.w-lg{grid-column:1 / -1;}
+    .dash{grid-template-columns:repeat(2,minmax(0,1fr));}
+    .drawer-filters .field-row{flex-wrap:wrap;}
+  }
+
+  /* ---------- impressão / PDF (A4) ---------- */
+  @page{
+    size:A4;
+    margin:9mm 11mm 10mm;
+    @bottom-right{content:"Página " counter(page) " de " counter(pages);font-family:Arial,Helvetica,sans-serif;font-size:8pt;color:#6b6f76;}
   }
   @media print{
-    header.topbar,#editorPanel,.tabs-mobile,.confirm-bar,.readonly-banner,.toast,body::before{display:none!important;}
-    body{background:#fff;}
-    main{display:block;padding:0;max-width:100%;}
-    #previewPanel{display:block!important;border:none;box-shadow:none;border-radius:0;}
-    @page{margin:12mm}
-    .rep-bar,.rep-footer,.rep-table th,.due,.flag,.os,.rep-highlight{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
-    .rep-section{break-inside:auto} .rep-bar{break-after:avoid} tr{break-inside:avoid}
+    *{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+    html,body{background:#fff!important;}
+    header.topbar,#editorPanel,.tabs-mobile,.confirm-bar,.readonly-banner,.toast,body::before,.drawer-backdrop,.preview-bar{display:none!important;}
+    main{display:block;padding:0;margin:0;max-width:none;}
+    #previewPanel{display:block!important;border:none;box-shadow:none;border-radius:0;background:#fff;overflow:visible;}
+    .preview-stage{padding:0;overflow:visible;}
+    .paper{max-width:none;box-shadow:none;margin:0;}
+    .report-doc{font-size:10.5pt;}
+    .rep-header{padding:0 0 4mm;}
+    .rep-body{padding:0;}
+    .rep-title{margin-top:0;}
+    .rep-page-footer{margin:0;padding:5mm 0 0;font-size:8.5pt;}
+    .rep-page-footer strong{font-size:10pt;}
+    .rep-section{break-inside:auto;}
+    .rep-bar{break-after:avoid;page-break-after:avoid;break-inside:avoid;}
+    .rep-sub{break-after:avoid;page-break-after:avoid;}
+    .kpis,.rep-list li,.rep-table tr,.rep-figure,.rep-lembrete,.rep-team-photo,.base-item{break-inside:avoid;page-break-inside:avoid;}
+    .rep-table thead{display:table-header-group;}
+    .table-wrap{overflow:visible;}
+    .rep-team-photo img{max-width:62mm;}
   }
   @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;}}
 </style>
@@ -239,6 +374,10 @@
   </div>
   <div class="top-controls" artifact-local>
     <span id="syncStatus" class="sync-status ok"><span class="dot"></span><span id="syncStatusText">Sincronizado</span></span>
+    <button class="btn" id="historyBtn" onclick="openHistory()" title="Consultar, pesquisar e reabrir repasses salvos">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+      <span>Histórico</span>
+    </button>
     <button class="btn" id="copyBtn" onclick="copyReportText()" title="Copia o repasse formatado para colar no WhatsApp ou e-mail">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
       <span>Copiar<span class="lbl-long"> para WhatsApp</span></span>
@@ -247,16 +386,20 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
       <span>Baixar<span class="lbl-long"> relatório</span></span>
     </button>
-    <button class="btn btn-primary" id="printBtn" onclick="window.print()" hidden title="Imprimir ou salvar em PDF">
+    <button class="btn btn-primary" id="pdfBtn" onclick="exportPdf()" hidden title="Gera o PDF A4 (escolha &quot;Salvar como PDF&quot; na janela de impressão)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 12v6"/><path d="m9 15 3 3 3-3"/></svg>
+      <span>Gerar PDF</span>
+    </button>
+    <button class="btn" id="printBtn" onclick="printReport()" hidden title="Imprimir o relatório">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>
-      <span>Imprimir<span class="lbl-long"> / PDF</span></span>
+      <span>Imprimir</span>
     </button>
     <button class="btn btn-ghost-danger" id="resetBtn" onclick="askReset()">Novo relatório</button>
   </div>
 </header>
 
 <div class="confirm-bar" id="confirmBar" artifact-local hidden>
-  <span><strong>Começar um novo relatório?</strong> Todos os campos serão limpos para todas as pessoas com esta página aberta.</span>
+  <span><strong>Começar um novo relatório?</strong> Todos os campos serão limpos para todas as pessoas com esta página aberta. O relatório atual fica guardado no Histórico.</span>
   <button class="btn btn-sm btn-primary" onclick="resetReport()">Limpar tudo</button>
   <button class="btn btn-sm" onclick="cancelReset()">Cancelar</button>
 </div>
@@ -268,21 +411,63 @@
   <button id="tabPreviewBtn" onclick="setMobileTab('preview')">Relatório</button>
 </div>
 
+<datalist id="dlTurno"><option value="Diurno → Noturno"><option value="Noturno → Diurno"></datalist>
+<datalist id="dlTipoServico"><option value="Verificação Técnica"><option value="Instalação de Componente"><option value="Instalação"><option value="Manutenção Corretiva"><option value="Manutenção Preventiva"></datalist>
+<datalist id="dlStatusOS"><option value="Em aberto"><option value="Em andamento"><option value="Aguardando peça"><option value="Aguardando cliente"><option value="Concluída"></datalist>
+<datalist id="dlSituacao"><option value="Em andamento"><option value="Aguardando retorno"><option value="Aguardando técnico"><option value="Crítica"><option value="Resolvida"></datalist>
+
 <main id="mainGrid" data-local-view="edit">
   <div id="editorPanel" class="panel">
 
-    <details class="section" open>
-      <summary><h3>Dados gerais</h3></summary>
+    <div class="dash" id="dash" artifact-local aria-label="Indicadores do repasse"></div>
+    <nav class="cat-nav" artifact-local aria-label="Categorias">
+      <button onclick="jumpTo('sec-geral')">Geral</button>
+      <button onclick="jumpTo('sec-equipe')">Equipe</button>
+      <button onclick="jumpTo('sec-alertas')">Alertas</button>
+      <button onclick="jumpTo('sec-pendencias')">Pendências</button>
+      <button onclick="jumpTo('sec-lembretes')">Lembretes</button>
+      <button onclick="jumpTo('sec-offline')">Offline</button>
+      <button onclick="jumpTo('sec-observacoes')">Observações</button>
+      <button onclick="jumpTo('sec-demandas')">Concluídas</button>
+      <button onclick="jumpTo('sec-bases')">Bases</button>
+      <button onclick="jumpTo('sec-os')">O.S.</button>
+      <button onclick="jumpTo('sec-evidencias')">Evidências</button>
+    </nav>
+
+    <details class="section" id="sec-geral" open>
+      <summary><h3><span class="num">01</span>Dados gerais</h3></summary>
       <div class="section-body">
         <div class="field-row">
           <div class="field">
-            <label for="fieldDate">Data</label>
+            <label for="fieldDate">Data do repasse</label>
             <input type="date" id="fieldDate" value="" oninput="renderPreview()">
           </div>
           <div class="field">
             <label for="fieldTurno">Turno</label>
-            <input type="text" id="fieldTurno" placeholder="Ex: Diurno → Noturno" value="Diurno → Noturno" oninput="renderPreview()">
+            <div class="input-with-btn">
+              <input type="text" id="fieldTurno" list="dlTurno" maxlength="60" placeholder="Ex: Diurno → Noturno" value="Diurno → Noturno" oninput="renderPreview()">
+              <button class="btn btn-sm" id="swapTurnoBtn" type="button" onclick="swapTurno()" title="Inverter: Diurno → Noturno / Noturno → Diurno" aria-label="Inverter turno">⇄</button>
+            </div>
           </div>
+        </div>
+        <p class="hint" id="weekdayHint" artifact-local></p>
+      </div>
+    </details>
+
+    <details class="section" id="sec-equipe" open>
+      <summary><h3><span class="num">02</span>Equipe</h3></summary>
+      <div class="section-body">
+        <div class="field">
+          <div class="field-head"><label for="field_operadores">Operadores</label><span class="count" id="count_operadores" artifact-local>0</span></div>
+          <p class="hint">Cole os nomes, um por linha ou separados por vírgula.</p>
+          <textarea class="paste-field short" id="field_operadores" oninput="onFieldInput('operadores')"></textarea>
+          <span class="doc-store" id="store_operadores" aria-hidden="true"></span>
+        </div>
+        <div class="field">
+          <div class="field-head"><label for="field_repasse">Recebem o repasse (técnicos)</label><span class="count" id="count_repasse" artifact-local>0</span></div>
+          <p class="hint">Cole os nomes, um por linha ou separados por vírgula.</p>
+          <textarea class="paste-field short" id="field_repasse" oninput="onFieldInput('repasse')"></textarea>
+          <span class="doc-store" id="store_repasse" aria-hidden="true"></span>
         </div>
         <div class="field" style="margin-bottom:0;">
           <span class="label">Foto da equipe (opcional)</span>
@@ -298,118 +483,170 @@
       </div>
     </details>
 
-    <details class="section" open>
-      <summary><h3>Equipe</h3></summary>
+    <details class="section" id="sec-alertas" open>
+      <summary><h3><span class="num">03</span>Alertas</h3><span class="count" id="count_alertas" artifact-local>0</span></summary>
       <div class="section-body">
-        <div class="field">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><label for="field_operadores">Operadores</label><span class="count" id="count_operadores" artifact-local>0</span></div>
-          <p class="hint">Cole os nomes, um por linha ou separados por vírgula.</p>
-          <textarea class="paste-field short" id="field_operadores" oninput="onFieldInput('operadores')"></textarea>
-          <span class="doc-store" id="store_operadores" aria-hidden="true"></span>
-        </div>
-        <div class="field">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><label for="field_repasse">Recebem o repasse</label><span class="count" id="count_repasse" artifact-local>0</span></div>
-          <p class="hint">Cole os nomes, um por linha ou separados por vírgula.</p>
-          <textarea class="paste-field short" id="field_repasse" oninput="onFieldInput('repasse')"></textarea>
-          <span class="doc-store" id="store_repasse" aria-hidden="true"></span>
-        </div>
-      </div>
-    </details>
-
-    <details class="section" open>
-      <summary><h3>Alertas</h3><span class="count" id="count_alertas" artifact-local>0</span></summary>
-      <div class="section-body">
-          <p class="hint">Um alerta por linha.</p>
+          <p class="hint">Ocorrências, procedimentos operacionais e comunicados. Um alerta por linha.</p>
           <textarea class="paste-field" id="field_alertas" oninput="onFieldInput('alertas')"></textarea>
           <span class="doc-store" id="store_alertas" aria-hidden="true"></span>
       </div>
     </details>
 
-    <details class="section" open>
-      <summary><h3>Pendências imediatas</h3><span class="count" id="count_pendencias" artifact-local>0</span></summary>
+    <details class="section" id="sec-pendencias" open>
+      <summary><h3><span class="num">04</span>Pendências imediatas</h3><span class="count" id="count_pendencias" artifact-local>0</span></summary>
       <div class="section-body">
-          <p class="hint">Uma pendência por linha.</p>
+          <p class="hint">Atividades com acompanhamento prioritário. Use o formulário ou cole uma por linha (formato: <code>Base: descrição | Resp.: Nome | Situação: Em andamento</code>).</p>
+          <div class="row-editor" id="re_pendencias" artifact-local></div>
+          <details class="raw-toggle" artifact-local open>
+            <summary>Editar como texto / colar em lote</summary>
+          </details>
           <textarea class="paste-field" id="field_pendencias" oninput="onFieldInput('pendencias')"></textarea>
           <span class="doc-store" id="store_pendencias" aria-hidden="true"></span>
       </div>
     </details>
 
-    <details class="section" open>
-      <summary><h3>Lembretes / avisos destacados</h3><span class="count" id="count_lembretes" artifact-local>0</span></summary>
+    <details class="section" id="sec-lembretes" open>
+      <summary><h3><span class="num">05</span>Lembretes</h3><span class="count" id="count_lembretes" artifact-local>0</span></summary>
       <div class="section-body">
-          <p class="hint">Primeira linha de cada bloco = título. Separe blocos com uma linha em branco. Datas dd/mm/aaaa ganham aviso de prazo no relatório.</p>
+          <p class="hint">Procedimentos recorrentes, orientações técnicas e rotinas de troca de turno. Primeira linha de cada bloco = título; separe blocos com uma linha em branco. Datas dd/mm/aaaa ganham aviso de prazo.</p>
           <textarea class="paste-field" id="field_lembretes" oninput="onFieldInput('lembretes')"></textarea>
           <span class="doc-store" id="store_lembretes" aria-hidden="true"></span>
       </div>
     </details>
 
-    <details class="section" open>
-      <summary><h3>Pontos offline</h3></summary>
+    <details class="section" id="sec-offline" open>
+      <summary><h3><span class="num">06</span>Pontos offline e instabilidades</h3><span class="count" id="count_offlineTotal" artifact-local>0</span></summary>
       <div class="section-body">
         <div class="field">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><label for="field_offlinePermanentes">Permanecem offline</label><span class="count" id="count_offlinePermanentes" artifact-local>0</span></div>
+          <div class="field-head"><label for="field_offlinePermanentes">Permanecem offline</label><span class="count" id="count_offlinePermanentes" artifact-local>0</span></div>
           <p class="hint">Um ponto por linha. Ex: Metrofor - TBM 02: O.S 4119</p>
           <textarea class="paste-field short" id="field_offlinePermanentes" oninput="onFieldInput('offlinePermanentes')"></textarea>
           <span class="doc-store" id="store_offlinePermanentes" aria-hidden="true"></span>
         </div>
         <div class="field">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><label for="field_offlineNoturno">Perdem conexão no período noturno</label><span class="count" id="count_offlineNoturno" artifact-local>0</span></div>
-          <p class="hint">Um ponto por linha.</p>
-          <textarea class="paste-field" id="field_offlineNoturno" oninput="onFieldInput('offlineNoturno')"></textarea>
+          <div class="field-head"><label for="field_offlineNoturno">Perdem conexão no período noturno</label><span class="count" id="count_offlineNoturno" artifact-local>0</span></div>
+          <p class="hint">Um ponto por linha. Escreva "Nenhum ponto" se não houver (não conta no indicador).</p>
+          <textarea class="paste-field short" id="field_offlineNoturno" oninput="onFieldInput('offlineNoturno')"></textarea>
           <span class="doc-store" id="store_offlineNoturno" aria-hidden="true"></span>
         </div>
         <div class="field">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><label for="field_offlineNoturnoNota">Observação sobre esses pontos</label></div>
+          <div class="field-head"><label for="field_offlineNoturnoNota">Observação sobre esses pontos</label></div>
           <textarea class="paste-field short" id="field_offlineNoturnoNota" oninput="onFieldInput('offlineNoturnoNota')"></textarea>
           <span class="doc-store" id="store_offlineNoturnoNota" aria-hidden="true"></span>
+        </div>
+        <div class="field">
+          <div class="field-head"><label for="field_offlineInstaveis">Equipamentos com instabilidade</label><span class="count" id="count_offlineInstaveis" artifact-local>0</span></div>
+          <p class="hint">Um equipamento por linha.</p>
+          <textarea class="paste-field short" id="field_offlineInstaveis" oninput="onFieldInput('offlineInstaveis')"></textarea>
+          <span class="doc-store" id="store_offlineInstaveis" aria-hidden="true"></span>
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <div class="field-head"><label for="field_offlineHistorico">Histórico de acompanhamento</label><span class="count" id="count_offlineHistorico" artifact-local>0</span></div>
+          <p class="hint">Tratativas e retornos dos pontos acima, um por linha.</p>
+          <textarea class="paste-field short" id="field_offlineHistorico" oninput="onFieldInput('offlineHistorico')"></textarea>
+          <span class="doc-store" id="store_offlineHistorico" aria-hidden="true"></span>
         </div>
       </div>
     </details>
 
-    <details class="section" open>
-      <summary><h3>Observações</h3><span class="count" id="count_observacoes" artifact-local>0</span></summary>
+    <details class="section" id="sec-observacoes" open>
+      <summary><h3><span class="num">07</span>Observações</h3><span class="count" id="count_observacoes" artifact-local>0</span></summary>
       <div class="section-body">
-          <p class="hint">Um item por linha. Texto antes de ":" aparece em negrito.</p>
+          <p class="hint">Informações adicionais, tratativas e acontecimentos relevantes. Um item por linha. Texto antes de ":" aparece em negrito.</p>
           <textarea class="paste-field" id="field_observacoes" oninput="onFieldInput('observacoes')"></textarea>
           <span class="doc-store" id="store_observacoes" aria-hidden="true"></span>
       </div>
     </details>
 
-    <details class="section" open>
-      <summary><h3>Demandas concluídas</h3><span class="count" id="count_demandasConcluidas" artifact-local>0</span></summary>
+    <details class="section" id="sec-demandas" open>
+      <summary><h3><span class="num">08</span>Demandas concluídas</h3><span class="count" id="count_demandasConcluidas" artifact-local>0</span></summary>
       <div class="section-body">
-          <p class="hint">Uma demanda por linha.</p>
+          <p class="hint">Serviços executados, configurações, manutenções, instalações e soluções aplicadas. Uma demanda por linha.</p>
           <textarea class="paste-field" id="field_demandasConcluidas" oninput="onFieldInput('demandasConcluidas')"></textarea>
           <span class="doc-store" id="store_demandasConcluidas" aria-hidden="true"></span>
       </div>
     </details>
 
-    <details class="section" open>
-      <summary><h3>Novas solicitações de bases e intercomunicador</h3><span class="count" id="count_intercomunicadores" artifact-local>0</span></summary>
+    <details class="section" id="sec-bases" open>
+      <summary><h3><span class="num">09</span>Novas solicitações de bases e intercomunicador</h3><span class="count" id="count_basesTotal" artifact-local>0</span></summary>
       <div class="section-body">
+        <div class="field">
+          <div class="field-head"><label for="field_intercomunicadores">Solicitações pendentes</label><span class="count" id="count_intercomunicadores" artifact-local>0</span></div>
           <p class="hint">Uma base por linha. Ex: Juazeiro do Norte - O.S 4353</p>
-          <textarea class="paste-field" id="field_intercomunicadores" oninput="onFieldInput('intercomunicadores')"></textarea>
+          <textarea class="paste-field short" id="field_intercomunicadores" oninput="onFieldInput('intercomunicadores')"></textarea>
           <span class="doc-store" id="store_intercomunicadores" aria-hidden="true"></span>
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <div class="field-head"><label for="field_intercomFinalizadas">Solicitações finalizadas</label><span class="count" id="count_intercomFinalizadas" artifact-local>0</span></div>
+          <p class="hint">Uma por linha, ou só a quantidade (ex: <code>14</code>). O total é calculado.</p>
+          <textarea class="paste-field short" id="field_intercomFinalizadas" oninput="onFieldInput('intercomFinalizadas')"></textarea>
+          <span class="doc-store" id="store_intercomFinalizadas" aria-hidden="true"></span>
+        </div>
       </div>
     </details>
 
-    <details class="section" open>
-      <summary><h3>Ordens de serviço em aberto</h3><span class="count" id="count_ordensServico" artifact-local>0</span></summary>
+    <details class="section" id="sec-os" open>
+      <summary><h3><span class="num">10</span>Ordens de serviço em aberto</h3><span class="count" id="count_ordensServico" artifact-local>0</span></summary>
       <div class="section-body">
-          <p class="hint">Uma O.S. por linha; total e resumo por cliente são calculados. Ex: O.S: 4368 — Canal 14 (Álya Construtora) — Verificação técnica</p>
+          <p class="hint">Cadastre pelo formulário ou cole em lote: uma O.S. por linha, colunas separadas por <code>|</code> ou tabulação (copiado de planilha), na ordem O.S · Conta · Local · Cliente · Tipo · Status. O formato antigo <code>O.S: 4368 — Local (Cliente) — Tipo</code> continua aceito.</p>
+          <div class="row-editor" id="re_ordensServico" artifact-local></div>
+          <details class="raw-toggle" artifact-local>
+            <summary>Editar como texto / colar em lote</summary>
+          </details>
           <textarea class="paste-field" id="field_ordensServico" oninput="onFieldInput('ordensServico')" style="min-height:160px;"></textarea>
           <span class="doc-store" id="store_ordensServico" aria-hidden="true"></span>
+      </div>
+    </details>
+
+    <details class="section" id="sec-evidencias" open>
+      <summary><h3><span class="num">11</span>Fotografias e evidências</h3><span class="count" id="count_evidencias" artifact-local>0</span></summary>
+      <div class="section-body">
+        <p class="hint">Fotos anexadas ao relatório (até 8), com legenda. São reduzidas automaticamente.</p>
+        <div artifact-local>
+          <label class="btn btn-sm photo-ctl">Adicionar fotos<input type="file" id="evidenceInput" accept="image/*" multiple hidden onchange="onEvidenceSelected(event)"></label>
+          <div class="evid-list" id="evidenceList"></div>
+        </div>
+        <div class="evidence-store" id="evidenceStore" aria-hidden="true"></div>
       </div>
     </details>
 
   </div>
 
   <div id="previewPanel" class="panel" artifact-local>
-    <div class="report-doc" id="reportDoc"></div>
+    <div class="preview-bar"><span>Visualização prévia · A4</span><span id="previewInfo"></span></div>
+    <div class="preview-stage"><div class="paper"><div class="report-doc" id="reportDoc"></div></div></div>
   </div>
 </main>
 
-<div class="toast" id="toast" artifact-local></div>
+<div class="drawer-backdrop" id="historyDrawer" artifact-local hidden onclick="if(event.target === this) closeHistory()">
+  <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="histTitle">
+    <div class="drawer-head">
+      <div><h2 id="histTitle">Histórico de repasses</h2><p>Salvo automaticamente neste navegador.</p></div>
+      <button class="btn btn-sm" onclick="closeHistory()">Fechar</button>
+    </div>
+    <div class="drawer-filters">
+      <input type="search" id="histQuery" placeholder="Pesquisar base, nº da O.S., cliente, nome…" oninput="renderHistory()" aria-label="Pesquisar no histórico">
+      <div class="field-row">
+        <input type="date" id="histDate" oninput="renderHistory()" aria-label="Filtrar por data">
+        <select id="histTurno" onchange="renderHistory()" aria-label="Filtrar por turno">
+          <option value="">Todos os turnos</option>
+          <option value="diurno">Diurno → Noturno</option>
+          <option value="noturno">Noturno → Diurno</option>
+        </select>
+        <button class="btn btn-sm" onclick="clearHistoryFilters()">Limpar</button>
+      </div>
+    </div>
+    <div class="hist-confirm" id="histConfirm" hidden></div>
+    <div class="hist-list" id="histList"></div>
+    <div class="drawer-foot">
+      <button class="btn btn-sm btn-primary" onclick="archiveNow(false)">Salvar repasse atual</button>
+      <button class="btn btn-sm" onclick="exportHistory()">Exportar backup</button>
+      <label class="btn btn-sm">Importar backup<input type="file" accept="application/json,.json" hidden onchange="importHistory(event)"></label>
+    </div>
+  </aside>
+</div>
+
+<div class="toast" id="toast" artifact-local role="status" aria-live="polite"></div>
 
 <script>
 /* ==========================================================================
@@ -418,10 +655,13 @@
    O que alguém digita é sincronizado para todos com a página aberta.
    <textarea> não é capturado automaticamente, então cada campo guarda seu
    valor oficial num <span class="doc-store"> escondido e gravamos ali com
-   artifact.sync(fn) (debounce). A foto também é gravada via sync(), pois o
-   carregamento da imagem termina fora do gesto do usuário. Tudo que é
-   interface pessoal (pré-visualização, contadores, botões, avisos) fica em
-   artifact-local e nunca entra na sincronização.
+   artifact.sync(fn) (debounce). Fotos (equipe e evidências) também são
+   gravadas via sync(). Tudo que é interface pessoal (pré-visualização,
+   contadores, formulários, histórico) fica em artifact-local e nunca entra
+   na sincronização.
+
+   Fora do Claude (arquivo local, GitHub Pages) o rascunho é salvo no
+   localStorage e o histórico de relatórios no IndexedDB deste navegador.
    ========================================================================== */
 const FIELDS = [
   {key:'operadores', count:'names'},
@@ -430,63 +670,102 @@ const FIELDS = [
   {key:'offlinePermanentes'},
   {key:'offlineNoturno'},
   {key:'offlineNoturnoNota', count:false},
+  {key:'offlineInstaveis'},
+  {key:'offlineHistorico'},
   {key:'alertas'},
   {key:'lembretes', count:'blocks'},
   {key:'demandasConcluidas'},
   {key:'intercomunicadores'},
+  {key:'intercomFinalizadas', count:'finalizadas'},
   {key:'pendencias'},
-  {key:'ordensServico'}
+  {key:'ordensServico', count:'os'}
 ];
 const FIELD_KEYS = FIELDS.map(f => f.key);
+const DEFAULT_TURNO = 'Diurno → Noturno';
+const MAX_EVIDENCE = 8;
+const MAX_FIELD_LEN = 60000;
 
 let artifactCap = null;
 let downloadsCap = null;
 let isReadOnly = false;
+let standalone = false;
+let inClaude = false;
 const debounceTimers = {};
 const fieldInputs = {};
 const fieldStores = {};
+const $ = id => document.getElementById(id);
 
 /* ---------- utilidades ---------- */
 function todayISO(){
   const d = new Date();
   return new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,10);
 }
+function validISO(s){
+  if(typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const [y,m,d] = s.split('-').map(Number);
+  const dt = new Date(y, m-1, d);
+  return dt.getFullYear() === y && dt.getMonth() === m-1 && dt.getDate() === d;
+}
 function escapeHtml(str){
   return String(str == null ? '' : str).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 function fmtDate(iso){
-  if(!iso) return '—';
+  if(!validISO(iso)) return '—';
   const [y,m,d] = iso.split('-');
   return `${d}/${m}/${y}`;
 }
 function weekday(iso){
-  if(!iso) return '';
+  if(!validISO(iso)) return '';
   const [y,m,d] = iso.split('-').map(Number);
-  return new Date(y, m-1, d).toLocaleDateString('pt-BR', {weekday:'long'});
+  const s = new Date(y, m-1, d).toLocaleDateString('pt-BR', {weekday:'long'});
+  return s.charAt(0).toUpperCase() + s.slice(1);
 }
+function fmtDateTime(isoStr){
+  const d = new Date(isoStr);
+  if(isNaN(d)) return '';
+  return d.toLocaleString('pt-BR', {day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit'});
+}
+const NONE_RE = /^nenhum(a)?\b/i;
 function linesOf(text){ return (text || '').split('\n').map(s => s.trim()).filter(Boolean); }
-function namesOf(text){ return (text || '').split(/[\n,]/).map(s => s.trim()).filter(Boolean); }
+/* linhas que contam como registro ("Nenhum ponto" não conta) */
+function itemsOf(text){ return linesOf(text).filter(l => !NONE_RE.test(l)); }
+function noneNoteOf(text){ return linesOf(text).find(l => NONE_RE.test(l)) || ''; }
+function namesOf(text){ return (text || '').split(/[\n,|]/).map(s => s.trim()).filter(Boolean); }
 function blocksOf(text){ return (text || '').split(/\n\s*\n/).map(b => b.trim()).filter(Boolean); }
 function v(key){ return fieldInputs[key] ? fieldInputs[key].value : ''; }
+function norm(s){ return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
+/* valor de uma coluna: sem separadores de coluna nem quebras de linha */
+function cleanCell(s, max = 200){ return String(s == null ? '' : s).replace(/[|\t\r\n]+/g, ' / ').replace(/\s+/g, ' ').trim().slice(0, max); }
+function validImgSrc(s){
+  return typeof s === 'string' && s.length < 12e6 && /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(s);
+}
+function newId(){ return 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function plural(n, one, many){ return `${n} ${n === 1 ? one : many}`; }
 
 let toastTimer;
-function showToast(msg){
-  const t = document.getElementById('toast');
+function showToast(msg, ms = 2600){
+  const t = $('toast');
   t.textContent = msg;
   t.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(()=> t.classList.remove('show'), 2200);
+  toastTimer = setTimeout(()=> t.classList.remove('show'), ms);
 }
 function setSyncStatus(mode, text){
-  const el = document.getElementById('syncStatus');
+  const el = $('syncStatus');
   el.className = 'sync-status ' + mode;
-  document.getElementById('syncStatusText').textContent = text;
+  $('syncStatusText').textContent = text;
 }
 
 /* ---------- leitura / escrita dos campos ---------- */
-function onFieldInput(key){
+function onFieldInput(key, fromRowEditor){
+  if(fieldInputs[key].value.length > MAX_FIELD_LEN){
+    fieldInputs[key].value = fieldInputs[key].value.slice(0, MAX_FIELD_LEN);
+    showToast('Texto muito longo: o campo foi limitado.');
+  }
+  if(!fromRowEditor && ROW_EDITORS[key]) reCancel(key, true);
   renderPreview();
   updateCounts();
+  if(ROW_EDITORS[key]) renderRowList(key);
   scheduleFieldSync(key);
 }
 function scheduleFieldSync(key){
@@ -511,13 +790,15 @@ function handleSyncError(err){
 }
 function enterReadOnlyMode(){
   isReadOnly = true;
-  document.getElementById('readonlyBanner').hidden = false;
+  $('readonlyBanner').hidden = false;
   setSyncStatus('readonly', 'Somente leitura');
   FIELD_KEYS.forEach(k => { fieldInputs[k].readOnly = true; });
-  document.getElementById('fieldDate').disabled = true;
-  document.getElementById('fieldTurno').disabled = true;
-  document.getElementById('resetBtn').disabled = true;
-  document.querySelectorAll('.photo-ctl').forEach(el => el.hidden = true);
+  $('fieldDate').disabled = true;
+  $('fieldTurno').disabled = true;
+  $('swapTurnoBtn').disabled = true;
+  $('resetBtn').disabled = true;
+  document.querySelectorAll('.photo-ctl,.row-editor').forEach(el => el.hidden = true);
+  renderEvidenceList();
 }
 function writeShared(fn){
   if(artifactCap && !isReadOnly){
@@ -528,39 +809,58 @@ function writeShared(fn){
   return Promise.resolve();
 }
 
+/* ---------- turno ---------- */
+function swapTurno(){
+  const el = $('fieldTurno');
+  const cur = norm(el.value);
+  const next = cur.startsWith('noturno') ? 'Diurno → Noturno' : 'Noturno → Diurno';
+  writeShared(() => { el.value = next; });
+  renderPreview();
+}
+
 /* ---------- contadores do editor ---------- */
 function countFor(f){
   const t = v(f.key);
   if(f.count === 'names') return namesOf(t).length;
   if(f.count === 'blocks') return blocksOf(t).length;
-  return linesOf(t).length;
+  if(f.count === 'finalizadas') return countFinalizadas(t);
+  if(f.count === 'os'){ const p = parseOS(t); return p.rows.length + p.leftover.length; }
+  return itemsOf(t).length;
+}
+function setCount(id, n){
+  const el = $(id);
+  if(!el) return;
+  el.textContent = n;
+  el.classList.toggle('has', n > 0);
 }
 function updateCounts(){
-  FIELDS.forEach(f => {
-    if(f.count === false) return;
-    const el = document.getElementById('count_' + f.key);
-    if(!el) return;
-    const n = countFor(f);
-    el.textContent = n;
-    el.classList.toggle('has', n > 0);
-  });
+  FIELDS.forEach(f => { if(f.count !== false) setCount('count_' + f.key, countFor(f)); });
+  setCount('count_offlineTotal', itemsOf(v('offlinePermanentes')).length + itemsOf(v('offlineNoturno')).length + itemsOf(v('offlineInstaveis')).length);
+  setCount('count_basesTotal', itemsOf(v('intercomunicadores')).length + countFinalizadas(v('intercomFinalizadas')));
+  setCount('count_evidencias', evidenceData().length);
 }
 
 /* ---------- foto da equipe ---------- */
+function checkImageFile(file){
+  if(!file) return false;
+  if(!/^image\//.test(file.type)){ showToast('Selecione um arquivo de imagem (JPG ou PNG).'); return false; }
+  if(file.size > 25 * 1024 * 1024){ showToast('Imagem muito grande (máx. 25 MB).'); return false; }
+  return true;
+}
 function onTeamPhotoSelected(event){
   const file = event.target.files[0];
   event.target.value = '';
-  if(!file) return;
+  if(!checkImageFile(file)) return;
   resizeImage(file, 380).then(dataUrl => {
-    writeShared(() => { document.getElementById('teamPhotoImg').setAttribute('src', dataUrl); });
+    writeShared(() => { $('teamPhotoImg').setAttribute('src', dataUrl); });
     renderPreview();
   }).catch(()=> showToast('Não foi possível carregar a imagem. Tente um arquivo JPG ou PNG.'));
 }
 function removeTeamPhoto(){
-  writeShared(() => { document.getElementById('teamPhotoImg').removeAttribute('src'); });
+  writeShared(() => { $('teamPhotoImg').removeAttribute('src'); });
   renderPreview();
 }
-function resizeImage(file, maxDim){
+function resizeImage(file, maxDim, quality = 0.75){
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = reject;
@@ -573,8 +873,10 @@ function resizeImage(file, maxDim){
         else if(height > maxDim){ width = Math.round(width*maxDim/height); height = maxDim; }
         const canvas = document.createElement('canvas');
         canvas.width = width; canvas.height = height;
-        canvas.getContext('2d').drawImage(img,0,0,width,height);
-        resolve(canvas.toDataURL('image/jpeg', 0.75));
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img,0,0,width,height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
       };
       img.src = reader.result;
     };
@@ -582,27 +884,105 @@ function resizeImage(file, maxDim){
   });
 }
 
-/* ---------- novo relatório (confirmação dentro da página) ---------- */
-function askReset(){ document.getElementById('confirmBar').hidden = false; }
-function cancelReset(){ document.getElementById('confirmBar').hidden = true; }
-function resetReport(){
-  cancelReset();
-  writeShared(() => {
-    FIELD_KEYS.forEach(key => { fieldInputs[key].value = ''; fieldStores[key].textContent = ''; });
-    document.getElementById('fieldDate').value = todayISO();
-    document.getElementById('fieldTurno').value = 'Diurno → Noturno';
-    document.getElementById('teamPhotoImg').removeAttribute('src');
-  });
+/* ---------- fotografias e evidências ---------- */
+function evidenceData(){
+  return [...$('evidenceStore').querySelectorAll('img')]
+    .map(img => ({ src: img.getAttribute('src'), caption: img.getAttribute('data-caption') || '' }))
+    .filter(e => validImgSrc(e.src));
+}
+function makeEvidenceImg(src, caption){
+  const img = document.createElement('img');
+  img.setAttribute('src', src);
+  img.setAttribute('data-caption', cleanCell(caption, 200));
+  img.setAttribute('alt', '');
+  return img;
+}
+async function onEvidenceSelected(event){
+  const files = [...event.target.files];
+  event.target.value = '';
+  const room = MAX_EVIDENCE - evidenceData().length;
+  if(room <= 0){ showToast(`Limite de ${MAX_EVIDENCE} fotos atingido.`); return; }
+  if(files.length > room) showToast(`Só ${room} foto(s) cabem; as demais foram ignoradas.`);
+  const added = [];
+  for(const file of files.slice(0, room)){
+    if(!checkImageFile(file)) continue;
+    try{ added.push(await resizeImage(file, 1100, 0.72)); }
+    catch(e){ showToast('Uma das imagens não pôde ser lida.'); }
+  }
+  if(!added.length) return;
+  await writeShared(() => { added.forEach(src => $('evidenceStore').appendChild(makeEvidenceImg(src, ''))); });
+  refreshAll();
+  showToast(added.length === 1 ? 'Foto adicionada.' : `${added.length} fotos adicionadas.`);
+}
+function renderEvidenceList(){
+  const list = $('evidenceList');
+  if(document.activeElement && document.activeElement.matches('#evidenceList input')) return; // não atrapalha quem digita a legenda
+  const items = evidenceData();
+  list.innerHTML = items.length ? items.map((e, i) => `
+    <div class="evid-item">
+      <img src="${escapeHtml(e.src)}" alt="Evidência ${i+1}">
+      <input type="text" maxlength="200" placeholder="Legenda (ex: Bullet 04 — lente suja)" value="${escapeHtml(e.caption)}" data-idx="${i}" aria-label="Legenda da foto ${i+1}" ${isReadOnly ? 'readonly' : ''}>
+      ${isReadOnly ? '' : `<button class="btn btn-xs" data-del="${i}">Remover</button>`}
+    </div>`).join('') : '<p class="re-empty">Nenhuma foto anexada.</p>';
+}
+let captionTimer;
+function onEvidenceListInput(e){
+  const inp = e.target.closest('input[data-idx]');
+  if(!inp) return;
+  const img = $('evidenceStore').querySelectorAll('img')[+inp.dataset.idx];
+  if(!img) return;
+  const val = cleanCell(inp.value, 200);
+  if(!artifactCap) img.setAttribute('data-caption', val);
   renderPreview();
-  updateCounts();
-  showToast('Novo relatório iniciado');
+  clearTimeout(captionTimer);
+  captionTimer = setTimeout(() => {
+    if(artifactCap) writeShared(() => img.setAttribute('data-caption', val)).then(renderPreview);
+  }, 500);
+}
+function onEvidenceListClick(e){
+  const btn = e.target.closest('button[data-del]');
+  if(!btn) return;
+  if(!btn.classList.contains('confirming')){
+    btn.classList.add('confirming'); btn.textContent = 'Confirmar';
+    setTimeout(() => { if(btn.isConnected){ btn.classList.remove('confirming'); btn.textContent = 'Remover'; } }, 3000);
+    return;
+  }
+  const img = $('evidenceStore').querySelectorAll('img')[+btn.dataset.del];
+  if(!img) return;
+  writeShared(() => img.remove()).then(refreshAll);
+}
+
+/* ---------- novo relatório (confirmação dentro da página) ---------- */
+function askReset(){ $('confirmBar').hidden = false; }
+function cancelReset(){ $('confirmBar').hidden = true; }
+async function resetReport(){
+  cancelReset();
+  await archiveNow(true);
+  await writeShared(() => {
+    FIELD_KEYS.forEach(key => { fieldInputs[key].value = ''; fieldStores[key].textContent = ''; });
+    $('fieldDate').value = todayISO();
+    $('fieldTurno').value = DEFAULT_TURNO;
+    $('teamPhotoImg').removeAttribute('src');
+    $('evidenceStore').replaceChildren();
+  });
+  localReportId = newId();
+  lastArchivedJson = '';
+  refreshAll();
+  showToast('Novo relatório iniciado. O anterior está no Histórico.');
 }
 
 function setMobileTab(tab){
-  document.getElementById('tabEditBtn').classList.toggle('active', tab==='edit');
-  document.getElementById('tabPreviewBtn').classList.toggle('active', tab==='preview');
-  document.getElementById('mainGrid').dataset.localView = tab;
+  $('tabEditBtn').classList.toggle('active', tab==='edit');
+  $('tabPreviewBtn').classList.toggle('active', tab==='preview');
+  $('mainGrid').dataset.localView = tab;
   window.scrollTo({top:0});
+}
+function jumpTo(id){
+  const el = $(id);
+  if(!el) return;
+  if($('mainGrid').dataset.localView === 'preview') setMobileTab('edit');
+  if(el.tagName === 'DETAILS') el.open = true;
+  el.scrollIntoView({block:'start', behavior:'smooth'});
 }
 
 /* ==========================================================================
@@ -614,26 +994,26 @@ function osNumbersIn(text){
   (text || '').replace(OS_RE, (_, n) => { out.add(n); return _; });
   return out;
 }
-// escapa e destaca "O.S 4119" como etiqueta
+// escapa e destaca "O.S 4119"
 function richLine(line){
   return escapeHtml(line).replace(OS_RE, (_, n) => `<span class="os">O.S ${n}</span>`);
 }
 // "Local: detalhe" -> local em negrito
 function labeledLine(line){
   const i = line.indexOf(':');
-  if(i > 0 && i < 70 && !/^O\.?\s?S/i.test(line)){
+  if(i > 0 && i < 70 && !/^O\.?\s?S/i.test(line) && !/:\\/.test(line.slice(i-1, i+2))){
     return `<b>${richLine(line.slice(0,i))}</b>:${richLine(line.slice(i+1))}`;
   }
   return richLine(line);
 }
 function bullets(text, fmt = richLine, empty = 'Nenhum registro.'){
-  const lines = linesOf(text);
-  if(!lines.length) return `<p class="empty-note">${empty}</p>`;
-  return `<ul>${lines.map(l => `<li>${fmt(l)}</li>`).join('')}</ul>`;
+  const items = itemsOf(text);
+  if(!items.length) return `<p class="empty-note">${escapeHtml(noneNoteOf(text) || empty)}</p>`;
+  return `<ul class="rep-list">${items.map(l => `<li>${fmt(l)}</li>`).join('')}</ul>`;
 }
 function namesHtml(text){
   const n = namesOf(text);
-  return n.length ? n.map(escapeHtml).join(' · ') : '<span class="muted">—</span>';
+  return n.length ? n.map(escapeHtml).join(' | ') : '<span class="muted">—</span>';
 }
 
 function parseDateBR(s){
@@ -642,7 +1022,7 @@ function parseDateBR(s){
   return (dt.getMonth() === m-1) ? dt : null;
 }
 function dueChip(blockText, reportISO){
-  if(!reportISO) return '';
+  if(!validISO(reportISO)) return '';
   const dates = (blockText.match(/\b\d{2}\/\d{2}\/\d{4}\b/g) || []).map(s => ({s, d: parseDateBR(s)})).filter(x => x.d);
   if(!dates.length) return '';
   const last = dates.reduce((a,b) => b.d > a.d ? b : a);
@@ -660,197 +1040,777 @@ function lembretesHtml(text, reportISO){
     const lines = block.split('\n').map(s => s.trim()).filter(Boolean);
     const titulo = lines[0] || 'Lembrete';
     const corpo = lines.slice(1);
-    return `<div class="rep-highlight">
-      <div class="h-title"><span>${escapeHtml(titulo)}</span>${dueChip(block, reportISO)}</div>
-      <div class="h-text">${corpo.map(richLine).join('<br>')}</div>
+    const chip = dueChip(block, reportISO);
+    return `<div class="rep-lembrete">
+      <div class="h-title"><span>${richLine(titulo)}</span>${chip}</div>
+      ${corpo.length ? `<div class="h-text">${corpo.map(l => `<p>${labeledLine(l)}</p>`).join('')}</div>` : ''}
     </div>`;
   }).join('');
 }
 
+/* ---------- novas solicitações de bases ---------- */
 function parseBases(text){
   const re = /^(.+?)\s*[-–—:]\s*O\.?\s*S\.?\s*[:\-]?\s*(\d+)\s*$/i;
   const rows = [], leftover = [];
-  linesOf(text).forEach(l => {
+  itemsOf(text).forEach(l => {
     const m = l.match(re);
     if(m) rows.push({ base: m[1].trim(), os: m[2] }); else leftover.push(l);
   });
   return {rows, leftover};
 }
-function basesHtml(text){
-  const {rows, leftover} = parseBases(text);
-  if(!rows.length && !leftover.length) return '<p class="empty-note">Nenhuma solicitação registrada.</p>';
-  let html = '';
-  if(rows.length){
-    html += `<div class="base-grid">${rows.map(r => `<div class="base-item"><span>${escapeHtml(r.base)}</span><span class="os">O.S ${escapeHtml(r.os)}</span></div>`).join('')}</div>`;
-  }
-  if(leftover.length) html += `<div style="margin-top:10px">${bullets(leftover.join('\n'))}</div>`;
+function countFinalizadas(text){
+  return itemsOf(text).reduce((sum, l) => {
+    const m = l.match(/^(\d{1,4})(\s+(demandas?|solicita[çc](ões|oes|ão|ao)))?\.?$/i);
+    return sum + (m ? parseInt(m[1], 10) : 1);
+  }, 0);
+}
+function basesHtml(stats){
+  const {rows, leftover} = parseBases(v('intercomunicadores'));
+  const finItems = itemsOf(v('intercomFinalizadas')).filter(l => !/^\d{1,4}(\s+\S+)?\.?$/.test(l));
+  if(!stats.basesTotal) return '<p class="empty-note">Nenhuma solicitação registrada.</p>';
+  let html = `<p class="rep-sub">Solicitações pendentes (${stats.basesPend})</p>`;
+  if(rows.length) html += `<div class="base-grid">${rows.map(r => `<div class="base-item"><span>${escapeHtml(r.base)}</span><span class="os">O.S ${escapeHtml(r.os)}</span></div>`).join('')}</div>`;
+  if(leftover.length) html += bullets(leftover.join('\n'), labeledLine);
+  if(!rows.length && !leftover.length) html += '<p class="empty-note">Nenhuma pendente.</p>';
+  html += `<p class="rep-sub">Solicitações finalizadas (${stats.basesFin})</p>`;
+  html += finItems.length ? bullets(finItems.join('\n'), labeledLine) : `<p class="empty-note">${stats.basesFin ? `Finalizadas: ${plural(stats.basesFin, 'demanda', 'demandas')}.` : 'Nenhuma finalizada.'}</p>`;
+  html += `<div class="bases-total"><span>Pendentes: <b>${stats.basesPend}</b></span><span>Finalizadas: <b>${stats.basesFin}</b></span><span>Total de demandas cadastradas: <b>${stats.basesTotal}</b></span></div>`;
   return html;
 }
 
+/* ---------- ordens de serviço ---------- */
+const OLD_OS_RE = /^O\.?\s*S\.?:?\s*(\d+)\s*[-–—]\s*(.+?)\s*\(([^)]+)\)\s*[-–—]\s*(.+)$/i;
+const OS_CLOSED_RE = /conclu|finaliz|fechad|encerrad|cancelad|resolvid/i;
+function parseOSLine(line){
+  const l = line.trim();
+  let cells = null;
+  if(l.includes('\t')) cells = l.split('\t');
+  else if(l.includes('|')) cells = l.split('|');
+  if(cells){
+    cells = cells.map(c => c.trim());
+    if(/^o\.?\s*s\.?$/i.test(cells[0])) return {header:true};
+    const os = cells[0].replace(/^O\.?\s*S\.?\s*(n[º°o.]*)?\s*[:#-]?\s*/i, '').trim();
+    if(!/^\d{1,7}$/.test(os)) return null;
+    const rest = cells.slice(1);
+    let conta='', local='', cliente='', tipo='', status='';
+    if(rest.length >= 5) [conta, local, cliente, tipo, status] = rest;
+    else if(rest.length === 4){
+      if(/^\d+$/.test(rest[0])) [conta, local, cliente, tipo] = rest;
+      else [local, cliente, tipo, status] = rest;
+    }
+    else if(rest.length === 3) [local, cliente, tipo] = rest;
+    else if(rest.length === 2) [local, cliente] = rest;
+    else if(rest.length === 1) [local] = rest;
+    return {os, conta, local, cliente, tipo, status};
+  }
+  const m = l.match(OLD_OS_RE);
+  if(m) return {os:m[1], conta:'', local:m[2].trim(), cliente:m[3].trim(), tipo:m[4].trim().replace(/^zz\s*-\s*/i,''), status:''};
+  return null;
+}
+function serializeOS(o){
+  return ['O.S ' + cleanCell(o.os, 10), cleanCell(o.conta, 20), cleanCell(o.local), cleanCell(o.cliente), cleanCell(o.tipo, 80), cleanCell(o.status, 60) || 'Em aberto'].join(' | ');
+}
+/* devolve as linhas com o índice no texto original, para editar/excluir */
 function parseOS(text){
-  const re = /^O\.?\s*S\.?:?\s*(\d+)\s*[-–—]\s*(.+?)\s*\(([^)]+)\)\s*[-–—]\s*(.+)$/i;
   const rows = [], leftover = [];
-  linesOf(text).forEach(l => {
-    const m = l.match(re);
-    if(m) rows.push({ os:m[1], local:m[2].trim(), cliente:m[3].trim(), solicitacao:m[4].trim().replace(/^zz\s*-\s*/i,'') });
-    else leftover.push(l);
+  (text || '').split('\n').forEach((raw, idx) => {
+    const l = raw.trim();
+    if(!l || NONE_RE.test(l)) return;
+    const r = parseOSLine(l);
+    if(r && r.header) return;
+    if(r) rows.push({...r, idx}); else leftover.push({text:l, idx});
   });
   return {rows, leftover};
 }
+function isOSOpen(r){ return !OS_CLOSED_RE.test(r.status || ''); }
+function statusClass(s){
+  const n = norm(s);
+  if(!n || /aberto/.test(n)) return 'open';
+  if(OS_CLOSED_RE.test(n)) return 'done';
+  if(/aguard|pendent/.test(n)) return 'wait';
+  if(/andamento|execu/.test(n)) return 'prog';
+  return '';
+}
 function tally(rows, key){
   const map = new Map();
-  rows.forEach(r => map.set(r[key], (map.get(r[key]) || 0) + 1));
+  rows.forEach(r => { const k = r[key] || '—'; map.set(k, (map.get(k) || 0) + 1); });
   return [...map.entries()].sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0],'pt-BR'));
 }
 function tallyTable(title, entries, max = 7){
   const top = entries.slice(0, max);
   const rest = entries.slice(max).reduce((s,e) => s + e[1], 0);
   if(rest) top.push([`Outros (${entries.length - max})`, rest]);
-  return `<div class="table-wrap"><table class="rep-table"><thead><tr><th>${title}</th><th style="text-align:right">O.S.</th></tr></thead>
+  return `<div class="table-wrap"><table class="rep-table"><thead><tr><th>${title}</th><th class="r">O.S.</th></tr></thead>
     <tbody>${top.map(([k,n]) => `<tr><td>${escapeHtml(k)}</td><td class="num r">${n}</td></tr>`).join('')}</tbody></table></div>`;
 }
-function osHtml(text, citedSet){
-  const {rows, leftover} = parseOS(text);
+function osHtml(parsed, citedSet){
+  const {rows, leftover} = parsed;
+  const open = rows.filter(isOSOpen), closed = rows.filter(r => !isOSOpen(r));
   if(!rows.length && !leftover.length) return '<p class="empty-note">Nenhuma ordem de serviço em aberto.</p>';
   let html = '';
-  if(rows.length){
-    html += `<div class="split">${tallyTable('Por cliente', tally(rows,'cliente'))}${tallyTable('Por tipo de serviço', tally(rows,'solicitacao'))}</div>`;
-    html += `<div class="table-wrap"><table class="rep-table"><thead><tr><th>O.S.</th><th>Local</th><th>Cliente</th><th>Solicitação</th></tr></thead>
-      <tbody>${rows.map(r => `<tr><td class="num">${escapeHtml(r.os)}${citedSet.has(r.os) ? '<span class="flag" title="Citada em outra seção deste repasse">no repasse</span>' : ''}</td><td>${escapeHtml(r.local)}</td><td>${escapeHtml(r.cliente)}</td><td>${escapeHtml(r.solicitacao)}</td></tr>`).join('')}</tbody></table></div>`;
+  if(open.length){
+    html += `<div class="table-wrap"><table class="rep-table"><thead><tr><th>O.S.</th><th>Conta</th><th>Local / Base</th><th>Cliente</th><th>Tipo de Serviço</th><th>Status</th></tr></thead>
+      <tbody>${open.map(r => `<tr>
+        <td class="num">${escapeHtml(r.os)}${citedSet.has(r.os) ? '<span class="flag" title="Citada em outra seção deste repasse">no repasse</span>' : ''}</td>
+        <td class="num">${escapeHtml(r.conta)}</td><td>${escapeHtml(r.local)}</td><td>${escapeHtml(r.cliente)}</td><td>${escapeHtml(r.tipo)}</td>
+        <td><span class="st ${statusClass(r.status)}">${escapeHtml(r.status || 'Em aberto')}</span></td></tr>`).join('')}</tbody></table></div>`;
   }
-  if(leftover.length) html += `<div style="margin-top:10px">${bullets(leftover.join('\n'))}</div>`;
+  if(leftover.length) html += `<div style="margin-top:10px">${bullets(leftover.map(x => x.text).join('\n'))}</div>`;
+  if(closed.length) html += `<p class="rep-note">Concluídas neste turno: ${closed.map(r => `<span class="os">O.S ${escapeHtml(r.os)}</span>${r.local ? ' (' + escapeHtml(r.local) + ')' : ''}`).join(', ')}.</p>`;
+  if(open.length >= 4){
+    html += `<div class="split">${tallyTable('Por cliente', tally(open,'cliente'))}${tallyTable('Por tipo de serviço', tally(open,'tipo'))}</div>`;
+  }
   return html;
 }
+
+/* ---------- pendências (base, responsável, situação) ---------- */
+function parsePend(line){
+  const parts = line.split('|').map(s => s.trim()).filter(Boolean);
+  const main = [];
+  let resp = '', sit = '', m;
+  parts.forEach((p, i) => {
+    if(i > 0 && (m = p.match(/^resp(?:\.|ons[áa]vel)?\s*:\s*(.*)$/i))) resp = m[1].trim();
+    else if(i > 0 && (m = p.match(/^(?:situa[çc][ãa]o|status)\s*:\s*(.*)$/i))) sit = m[1].trim();
+    else main.push(p);
+  });
+  const text = main.join(' | ');
+  const i = text.indexOf(':');
+  let base = '', desc = text;
+  if(i > 0 && i < 70 && !/^O\.?\s?S/i.test(text)){ base = text.slice(0, i).trim(); desc = text.slice(i + 1).trim(); }
+  return {base, desc, resp, sit};
+}
+function serializePend(p){
+  const base = cleanCell(p.base, 120), desc = cleanCell(p.desc, 600), resp = cleanCell(p.resp, 80), sit = cleanCell(p.sit, 60);
+  return (base ? base + ': ' : '') + desc + (resp ? ' | Resp.: ' + resp : '') + (sit ? ' | Situação: ' + sit : '');
+}
+function sitClass(s){
+  const n = norm(s);
+  if(/crit|urgent|prioridade alta/.test(n)) return 'crit';
+  if(/resolv|conclu|finaliz|ok\b/.test(n)) return 'done';
+  if(/aguard|pendent/.test(n)) return 'wait';
+  if(/andamento|execu|acompanh/.test(n)) return 'prog';
+  return '';
+}
+function pendLineHtml(line){
+  const p = parsePend(line);
+  return `${p.base ? `<b>${richLine(p.base)}</b>: ` : ''}${richLine(p.desc)}`
+    + (p.resp ? `<span class="pmeta">Resp.: ${escapeHtml(p.resp)}</span>` : '')
+    + (p.sit ? `<span class="pmeta ${sitClass(p.sit)}">${escapeHtml(p.sit)}</span>` : '');
+}
+
+/* ==========================================================================
+   FORMULÁRIOS DE LINHAS (cadastro / edição / exclusão)
+   Gravam no próprio texto do campo, então a sincronização e o salvamento
+   continuam iguais.
+   ========================================================================== */
+const ROW_EDITORS = {
+  ordensServico: {
+    noun: 'O.S.',
+    fields: [
+      {n:'os', label:'O.S.', req:true, pattern:/^\d{1,7}$/, msg:'Informe o número da O.S. (apenas dígitos).', ph:'4670', w:'xs', mode:'numeric'},
+      {n:'conta', label:'Conta', ph:'13006', w:'xs', mode:'numeric', pattern:/^[\w.\-\/ ]{0,20}$/, msg:'Conta inválida.'},
+      {n:'status', label:'Status', ph:'Em aberto', list:'dlStatusOS', w:'xs'},
+      {n:'local', label:'Local / Base', req:true, msg:'Informe o local / base.', ph:'Plataforma Móvel', w:'md'},
+      {n:'cliente', label:'Cliente', ph:'Transnordestina Logistica S.A', w:'md'},
+      {n:'tipo', label:'Tipo de serviço', ph:'Verificação Técnica', list:'dlTipoServico', w:'full'}
+    ],
+    parse: l => { const r = parseOSLine(l); return r && !r.header ? r : null; },
+    serialize: serializeOS,
+    rows: text => { const p = parseOS(text); return [...p.rows.map(r => ({obj:r, idx:r.idx})), ...p.leftover.map(x => ({raw:x.text, idx:x.idx}))]; },
+    summary: o => `<span class="os-chip">${escapeHtml(o.os)}</span><b>${escapeHtml(o.local || '—')}</b>
+      <span class="re-sub">${[o.conta && 'Conta ' + o.conta, o.cliente, o.tipo].filter(Boolean).map(escapeHtml).join(' · ')} <span class="st ${statusClass(o.status)}">${escapeHtml(o.status || 'Em aberto')}</span></span>`
+  },
+  pendencias: {
+    noun: 'pendência',
+    fields: [
+      {n:'base', label:'Base / Local', ph:'TSLA - Canteiro BR 020', w:'md'},
+      {n:'resp', label:'Responsável', ph:'Fabiano', w:'md'},
+      {n:'desc', label:'Descrição', req:true, msg:'Descreva a pendência.', ph:'Bullets 03 e 04 offline', w:'lg'},
+      {n:'sit', label:'Situação', ph:'Em andamento', list:'dlSituacao', w:'xs'}
+    ],
+    parse: parsePend,
+    serialize: serializePend,
+    rows: text => (text || '').split('\n').map((raw, idx) => ({raw: raw.trim(), idx})).filter(x => x.raw && !NONE_RE.test(x.raw)).map(x => ({obj: parsePend(x.raw), idx: x.idx})),
+    summary: p => `${p.base ? `<b>${escapeHtml(p.base)}</b>: ` : ''}${escapeHtml(p.desc)}
+      ${(p.resp || p.sit) ? `<span class="re-sub">${p.resp ? 'Resp.: ' + escapeHtml(p.resp) : ''}${p.resp && p.sit ? ' · ' : ''}${p.sit ? `<span class="pmeta ${sitClass(p.sit)}" style="margin-left:0">${escapeHtml(p.sit)}</span>` : ''}</span>` : ''}`
+  }
+};
+const reEditing = {};
+
+function buildRowEditor(key){
+  const cfg = ROW_EDITORS[key];
+  const box = $('re_' + key);
+  box.innerHTML = `<div class="re-form">${cfg.fields.map(f => `
+      <div class="re-f w-${f.w}"><label for="re_${key}_${f.n}">${f.label}${f.req ? ' *' : ''}</label>
+      <input id="re_${key}_${f.n}" data-f="${f.n}" type="text" autocomplete="off" maxlength="${f.n === 'desc' ? 600 : 200}" placeholder="${escapeHtml(f.ph || '')}"${f.list ? ` list="${f.list}"` : ''}${f.mode ? ` inputmode="${f.mode}"` : ''}></div>`).join('')}
+    </div>
+    <div class="re-actions-row">
+      <button class="btn btn-sm btn-primary" type="button" data-act="submit">Adicionar ${cfg.noun}</button>
+      <button class="btn btn-sm" type="button" data-act="cancel" hidden>Cancelar edição</button>
+      <span class="re-error" role="alert"></span>
+    </div>
+    <ul class="re-list" id="relist_${key}"></ul>`;
+  box.addEventListener('click', e => {
+    const b = e.target.closest('button[data-act]');
+    if(!b) return;
+    const act = b.dataset.act, idx = +b.dataset.idx;
+    if(act === 'submit') reSubmit(key);
+    else if(act === 'cancel') reCancel(key);
+    else if(act === 'edit') reEdit(key, idx);
+    else if(act === 'del') reDelete(key, idx, b);
+  });
+  box.addEventListener('keydown', e => {
+    if(e.key === 'Enter' && e.target.matches('.re-form input')){ e.preventDefault(); reSubmit(key); }
+    if(e.key === 'Escape' && reEditing[key] != null){ reCancel(key); }
+  });
+}
+function reInputs(key){ return [...$('re_' + key).querySelectorAll('.re-form input')]; }
+function reSetError(key, msg){ $('re_' + key).querySelector('.re-error').textContent = msg || ''; }
+function reSetMode(key){
+  const box = $('re_' + key), editing = reEditing[key] != null;
+  box.querySelector('[data-act="submit"]').textContent = editing ? 'Salvar alteração' : 'Adicionar ' + ROW_EDITORS[key].noun;
+  box.querySelector('[data-act="cancel"]').hidden = !editing;
+}
+function reSubmit(key){
+  if(isReadOnly) return;
+  const cfg = ROW_EDITORS[key];
+  const obj = {};
+  reInputs(key).forEach(inp => obj[inp.dataset.f] = inp.value.trim());
+  for(const f of cfg.fields){
+    const val = obj[f.n];
+    if(f.req && !val){ reSetError(key, f.msg || `Preencha "${f.label}".`); $(`re_${key}_${f.n}`).focus(); return; }
+    if(val && f.pattern && !f.pattern.test(val)){ reSetError(key, f.msg || `"${f.label}" inválido.`); $(`re_${key}_${f.n}`).focus(); return; }
+  }
+  reSetError(key, '');
+  const line = cfg.serialize(obj);
+  const lines = v(key).split('\n');
+  const idx = reEditing[key];
+  let msg;
+  if(idx != null && idx < lines.length){ lines[idx] = line; msg = 'Alteração salva.'; }
+  else{
+    while(lines.length && !lines[lines.length - 1].trim()) lines.pop();
+    // remove "Nenhuma ..." ao cadastrar o primeiro item
+    for(let i = lines.length - 1; i >= 0; i--) if(NONE_RE.test(lines[i].trim())) lines.splice(i, 1);
+    lines.push(line);
+    msg = `${cfg.noun.charAt(0).toUpperCase() + cfg.noun.slice(1)} adicionada.`;
+  }
+  fieldInputs[key].value = lines.join('\n');
+  reCancel(key);
+  onFieldInput(key, true);
+  showToast(msg);
+  reInputs(key)[0].focus();
+}
+function reEdit(key, idx){
+  const cfg = ROW_EDITORS[key];
+  const raw = (v(key).split('\n')[idx] || '').trim();
+  const obj = cfg.parse(raw);
+  if(!obj){ showToast('Linha fora do formato: edite pelo "Editar como texto".'); return; }
+  reEditing[key] = idx;
+  reInputs(key).forEach(inp => inp.value = obj[inp.dataset.f] || '');
+  reSetMode(key);
+  reSetError(key, '');
+  renderRowList(key);
+  $('re_' + key).scrollIntoView({block:'nearest', behavior:'smooth'});
+  reInputs(key)[0].focus();
+}
+function reCancel(key, keepValues){
+  if(reEditing[key] == null && keepValues) return;
+  const wasEditing = reEditing[key] != null;
+  reEditing[key] = null;
+  if(!keepValues || wasEditing) reInputs(key).forEach(inp => inp.value = '');
+  reSetMode(key);
+  reSetError(key, '');
+  renderRowList(key);
+}
+function reDelete(key, idx, btn){
+  if(isReadOnly) return;
+  if(!btn.classList.contains('confirming')){
+    btn.classList.add('confirming'); btn.textContent = 'Confirmar';
+    setTimeout(() => { if(btn.isConnected){ btn.classList.remove('confirming'); btn.textContent = 'Excluir'; } }, 3000);
+    return;
+  }
+  const lines = v(key).split('\n');
+  if(idx >= lines.length) return;
+  lines.splice(idx, 1);
+  fieldInputs[key].value = lines.join('\n');
+  reCancel(key);
+  onFieldInput(key, true);
+  showToast('Item excluído.');
+}
+function renderRowList(key){
+  const cfg = ROW_EDITORS[key];
+  const ul = $('relist_' + key);
+  if(!ul) return;
+  const rows = cfg.rows(v(key));
+  if(!rows.length){ ul.innerHTML = `<li style="border-style:dashed;justify-content:center;color:var(--text-muted)">Nenhum item cadastrado.</li>`; return; }
+  ul.innerHTML = rows.map(r => r.obj
+    ? `<li class="${reEditing[key] === r.idx ? 'editing' : ''}"><div class="re-main">${cfg.summary(r.obj)}</div>
+        <div class="re-btns"><button class="btn btn-xs" data-act="edit" data-idx="${r.idx}">Editar</button><button class="btn btn-xs" data-act="del" data-idx="${r.idx}">Excluir</button></div></li>`
+    : `<li class="raw"><div class="re-main">${escapeHtml(r.raw)}<span class="re-sub">Fora do formato de colunas: aparece como texto no relatório.</span></div>
+        <div class="re-btns"><button class="btn btn-xs" data-act="del" data-idx="${r.idx}">Excluir</button></div></li>`).join('');
+}
+function renderRowLists(){ Object.keys(ROW_EDITORS).forEach(renderRowList); }
 
 /* ==========================================================================
    RELATÓRIO
    ========================================================================== */
 function reportData(){
   return {
-    date: document.getElementById('fieldDate').value,
-    turno: document.getElementById('fieldTurno').value,
-    photo: document.getElementById('teamPhotoImg').getAttribute('src'),
-    logo: document.getElementById('brandLogo').getAttribute('src')
+    date: $('fieldDate').value,
+    turno: $('fieldTurno').value,
+    photo: $('teamPhotoImg').getAttribute('src'),
+    logo: $('brandLogo').getAttribute('src'),
+    evidence: evidenceData()
+  };
+}
+function computeStats(){
+  const os = parseOS(v('ordensServico'));
+  const basesPend = itemsOf(v('intercomunicadores')).length;
+  const basesFin = countFinalizadas(v('intercomFinalizadas'));
+  return {
+    os,
+    nOS: os.rows.filter(isOSOpen).length + os.leftover.length,
+    nOff: itemsOf(v('offlinePermanentes')).length,
+    nNoite: itemsOf(v('offlineNoturno')).length,
+    nInst: itemsOf(v('offlineInstaveis')).length,
+    nAlert: itemsOf(v('alertas')).length,
+    nPend: itemsOf(v('pendencias')).length,
+    nDone: itemsOf(v('demandasConcluidas')).length,
+    basesPend, basesFin, basesTotal: basesPend + basesFin
   };
 }
 function section(title, body, tallyN){
-  return `<div class="rep-section"><div class="rep-bar"><span>${title}</span>${tallyN != null ? `<span class="tally">${tallyN}</span>` : ''}</div><div class="rep-box">${body}</div></div>`;
+  return `<section class="rep-section"><div class="rep-bar"><span>${title}</span>${tallyN ? `<span class="tally">${tallyN}</span>` : ''}</div><div class="rep-box">${body}</div></section>`;
 }
 function kpi(n, label, alertWhenPositive){
-  const cls = n === 0 ? 'zero' : (alertWhenPositive ? 'alert' : '');
-  return `<div class="kpi ${cls}"><div class="n">${n}</div><div class="l">${label}</div></div>`;
+  return `<div class="kpi ${alertWhenPositive && n > 0 ? 'alert' : ''}"><div class="n">${n}</div><div class="l">${label}</div></div>`;
 }
-function buildReportHtml(){
-  const d = reportData();
-  const nOS = linesOf(v('ordensServico')).length;
-  const nOff = linesOf(v('offlinePermanentes')).length;
-  const nNoite = linesOf(v('offlineNoturno')).length;
-  const nAlert = linesOf(v('alertas')).length;
-  const nPend = linesOf(v('pendencias')).length;
-  const nDone = linesOf(v('demandasConcluidas')).length;
-  const cited = new Set();
-  ['observacoes','offlinePermanentes','offlineNoturno','alertas','pendencias','demandasConcluidas','intercomunicadores','lembretes']
-    .forEach(k => osNumbersIn(v(k)).forEach(n => cited.add(n)));
-  const nota = v('offlineNoturnoNota').trim();
-
-  return `
-    <div class="rep-header">
-      <div class="rep-logo"><img src="${d.logo}" alt=""><span class="rede">rede</span><span class="prime">prime</span></div>
-      <div class="rep-cert">Certificado<br>ALSARA</div>
-    </div>
-    <div class="rep-title-block">
-      <h1>Relatório Operacional — Centro Integrado</h1>
-      <p>Período: <b>${fmtDate(d.date)}</b>${d.date ? ` (${weekday(d.date)})` : ''} · Turno: <b>${escapeHtml(d.turno || '—')}</b></p>
-    </div>
-
-    <div class="kpis">
-      ${kpi(nOS, 'O.S. em aberto')}
-      ${kpi(nOff, 'Pontos offline', true)}
-      ${kpi(nNoite, 'Instáveis à noite', true)}
-      ${kpi(nAlert, 'Alertas', true)}
-      ${kpi(nPend, 'Pendências', true)}
-      ${kpi(nDone, 'Demandas concluídas')}
-    </div>
-
-    ${section('Equipe', `
-      <div class="table-wrap"><table class="rep-table"><tbody>
-        <tr><td style="width:120px;font-weight:600;">Operadores</td><td>${namesHtml(v('operadores'))}</td></tr>
-        <tr><td style="font-weight:600;">Repasse</td><td>${namesHtml(v('repasse'))}</td></tr>
-      </tbody></table></div>
-      ${d.photo ? `<div class="rep-team-photo"><img src="${d.photo}" alt="Equipe"><p>Equipe do Centro Integrado — Redeprime</p></div>` : ''}`)}
-
-    ${section('Alertas', bullets(v('alertas'), richLine, 'Nenhum alerta.'), nAlert || null)}
-    ${section('Pendências imediatas', bullets(v('pendencias'), labeledLine, 'Nenhuma pendência.'), nPend || null)}
-    ${section('Lembretes', lembretesHtml(v('lembretes'), d.date))}
-    ${section('Pontos offline e instabilidades', `
-      <p class="rep-subheading">Permanecem offline</p>
-      ${bullets(v('offlinePermanentes'), labeledLine, 'Nenhum ponto offline.')}
-      <p class="rep-subheading" style="margin-top:14px;">Perdem conexão no período noturno</p>
-      ${bullets(v('offlineNoturno'), labeledLine, 'Nenhum ponto instável.')}
-      ${nota ? `<p class="rep-note">${richLine(nota)}</p>` : ''}`, (nOff + nNoite) || null)}
-    ${section('Observações', bullets(v('observacoes'), labeledLine))}
-    ${section('Demandas concluídas', bullets(v('demandasConcluidas'), labeledLine), nDone || null)}
-    ${section('Novas solicitações de bases e intercomunicador', basesHtml(v('intercomunicadores')), linesOf(v('intercomunicadores')).length || null)}
-    ${section('Ordens de serviço em aberto', osHtml(v('ordensServico'), cited), nOS)}
-
-    <div class="rep-footer">REDEPRIME SEGURANÇA ESPECIALIZADA LTDA.</div>
-    <div class="rep-footer-info">
-      <span>Avenida Santos Dumont 7887, Sala 01 · Praia do Futuro I, Fortaleza, CE — 60182-453</span>
-      <span>contato@redeprime.com · (85) 9123-2525 / (85) 3371-3737</span>
+function reportHeaderHtml(logo){
+  return `<div class="rep-header">
+      <div class="rep-brand"><img src="${escapeHtml(logo)}" alt="Redeprime"><div class="rep-wordmark">rede<b>prime</b></div><div class="rep-since">Desde <b>1992</b></div></div>
+      <div class="rep-divider"></div>
+      <div class="rep-tagline">TECNOLOGIA<br>EM SEGURANÇA</div>
     </div>`;
 }
+function buildReportHtml(stats){
+  const d = reportData();
+  const s = stats || computeStats();
+  const cited = new Set();
+  ['observacoes','offlinePermanentes','offlineNoturno','offlineInstaveis','offlineHistorico','alertas','pendencias','demandasConcluidas','intercomunicadores','lembretes']
+    .forEach(k => osNumbersIn(v(k)).forEach(n => cited.add(n)));
+  const nota = v('offlineNoturnoNota').trim();
+  const photo = validImgSrc(d.photo) ? d.photo : '';
+
+  const offlineBody = `
+      <p class="rep-sub">Pontos que permanecem offline</p>
+      ${bullets(v('offlinePermanentes'), labeledLine, 'Nenhum ponto.')}
+      <p class="rep-sub">Pontos que perdem conexão à noite</p>
+      ${bullets(v('offlineNoturno'), labeledLine, 'Nenhum ponto.')}
+      ${nota ? `<p class="rep-note">${richLine(nota)}</p>` : ''}
+      ${itemsOf(v('offlineInstaveis')).length ? `<p class="rep-sub">Equipamentos com instabilidade</p>${bullets(v('offlineInstaveis'), labeledLine)}` : ''}
+      ${itemsOf(v('offlineHistorico')).length ? `<p class="rep-sub">Histórico de acompanhamento</p>${bullets(v('offlineHistorico'), labeledLine)}` : ''}`;
+
+  const evid = d.evidence;
+  const evidBody = evid.length ? `<div class="evid-grid">${evid.map((e, i) => `<figure class="rep-figure"><img src="${escapeHtml(e.src)}" alt="Evidência ${i+1}"><figcaption><b>Foto ${i+1}</b>${e.caption ? ' — ' + escapeHtml(e.caption) : ''}</figcaption></figure>`).join('')}</div>` : '';
+
+  return `
+  <table class="rep-frame">
+    <thead><tr><td>${reportHeaderHtml(d.logo)}</td></tr></thead>
+    <tfoot><tr><td>${reportFooterHtml()}</td></tr></tfoot>
+    <tbody><tr><td><div class="rep-body">
+      <div class="rep-title">
+        <h1>Relatório Operacional — Centro Integrado</h1>
+        <p>Período: ${fmtDate(d.date)}${validISO(d.date) ? ` (${weekday(d.date)})` : ''} · Turno: ${escapeHtml(d.turno || '—')}</p>
+      </div>
+
+      <div class="kpis">
+        ${kpi(s.nOS, 'O.S. em aberto')}
+        ${kpi(s.nOff, 'Pontos offline', true)}
+        ${kpi(s.nNoite, 'Instáveis à noite', true)}
+        ${kpi(s.nAlert, 'Alertas')}
+        ${kpi(s.nPend, 'Pendências', true)}
+        ${kpi(s.nDone, 'Demandas concluídas')}
+      </div>
+
+      ${section('Equipe', `
+        <div class="table-wrap"><table class="rep-table"><tbody>
+          <tr><td class="label">Operadores</td><td>${namesHtml(v('operadores'))}</td></tr>
+          <tr><td class="label">Repasse</td><td>${namesHtml(v('repasse'))}</td></tr>
+          <tr><td class="label">Turno</td><td>${escapeHtml(d.turno || '—')}</td></tr>
+        </tbody></table></div>
+        ${photo ? `<div class="rep-team-photo"><img src="${escapeHtml(photo)}" alt="Equipe"><p>Equipe do Centro Integrado — Redeprime</p></div>` : ''}`)}
+
+      ${section('Alertas', bullets(v('alertas'), richLine, 'Nenhum alerta.'), s.nAlert)}
+      ${section('Pendências imediatas', bullets(v('pendencias'), pendLineHtml, 'Nenhuma pendência.'), s.nPend)}
+      ${section('Lembretes', lembretesHtml(v('lembretes'), d.date))}
+      ${section('Pontos offline e instabilidades', offlineBody)}
+      ${section('Observações', bullets(v('observacoes'), labeledLine, 'Nenhuma observação.'))}
+      ${section('Demandas concluídas', bullets(v('demandasConcluidas'), labeledLine, 'Nenhuma demanda concluída.'), s.nDone)}
+      ${section('Novas solicitações de bases e intercomunicador', basesHtml(s), s.basesTotal)}
+      ${section('Ordens de serviço em aberto', osHtml(s.os, cited), s.nOS)}
+      ${evid.length ? section('Fotografias e evidências', evidBody, evid.length) : ''}
+    </div></td></tr></tbody>
+  </table>`;
+}
+/* rodapé institucional: fica no <tfoot>, que o navegador repete em cada página impressa */
+function reportFooterHtml(){
+  return `<div class="rep-page-footer">
+    <div class="rep-footer-line"></div>
+    <strong>Redeprime</strong>
+    Av. Santos Dumont, 7887, Praia do Futuro CEP: 60.182-453 | Fortaleza-CE<br>
+    + 55 85 3371.3737 | contato@redeprime.com | www.redeprime.com
+  </div>`;
+}
+function renderDashboard(s){
+  const tiles = [
+    [s.nOS, 'O.S. abertas', 'sec-os', false],
+    [s.nOff, 'Offline', 'sec-offline', true],
+    [s.nNoite, 'Instáveis noite', 'sec-offline', true],
+    [s.nAlert, 'Alertas', 'sec-alertas', false],
+    [s.nPend, 'Pendências', 'sec-pendencias', true],
+    [s.nDone, 'Concluídas', 'sec-demandas', false]
+  ];
+  $('dash').innerHTML = tiles.map(([n, l, sec, alert]) =>
+    `<button class="dash-tile ${n === 0 ? 'zero' : (alert ? 'alert' : '')}" onclick="jumpTo('${sec}')" title="Ir para ${l}"><span class="n">${n}</span><span class="l">${l}</span></button>`).join('');
+}
 function renderPreview(){
-  document.getElementById('reportDoc').innerHTML = buildReportHtml();
+  const s = computeStats();
+  $('reportDoc').innerHTML = buildReportHtml(s);
+  renderDashboard(s);
+  const d = $('fieldDate').value;
+  $('weekdayHint').textContent = validISO(d) ? `${weekday(d)}, ${fmtDate(d)}` : 'Informe a data do repasse.';
+  $('previewInfo').textContent = `${fmtDate(d)} · ${$('fieldTurno').value || '—'}`;
   if(standalone) saveLocal();
+  scheduleAutoArchive();
+}
+function refreshAll(){
+  renderPreview();
+  updateCounts();
+  renderRowLists();
+  renderEvidenceList();
 }
 
 /* ---------- modo avulso (fora do Claude, ex.: GitHub ou arquivo local) ----------
    Sem sincronização: o rascunho fica salvo só neste navegador. */
-let standalone = false;
 const LOCAL_KEY = 'repasse-centro-integrado:v1';
+let localReportId = null;
+let quotaWarned = false;
 function saveLocal(){
+  const data = { ...snapshot(), reportId: localReportId };
   try{
-    const data = { date: document.getElementById('fieldDate').value, turno: document.getElementById('fieldTurno').value,
-      photo: document.getElementById('teamPhotoImg').getAttribute('src') || '', fields: {} };
-    FIELD_KEYS.forEach(k => data.fields[k] = fieldInputs[k].value);
     localStorage.setItem(LOCAL_KEY, JSON.stringify(data));
-  }catch(e){}
+  }catch(e){
+    // sem espaço: guarda o texto sem as fotos (elas continuam no Histórico)
+    try{ localStorage.setItem(LOCAL_KEY, JSON.stringify({...data, evidence: [], evidenceInHistory: true})); }catch(e2){}
+    if(!quotaWarned){ quotaWarned = true; showToast('Pouco espaço no navegador: as fotos ficam guardadas só no Histórico.', 4000); }
+  }
 }
 function loadLocal(){
   try{
-    const data = JSON.parse(localStorage.getItem(LOCAL_KEY) || 'null');
-    if(!data) return;
-    if(data.date) document.getElementById('fieldDate').value = data.date;
-    if(data.turno != null) document.getElementById('fieldTurno').value = data.turno;
-    if(data.photo) document.getElementById('teamPhotoImg').setAttribute('src', data.photo);
-    FIELD_KEYS.forEach(k => { if(data.fields && data.fields[k] != null) fieldInputs[k].value = data.fields[k]; });
-  }catch(e){}
+    const raw = JSON.parse(localStorage.getItem(LOCAL_KEY) || 'null');
+    if(!raw) return null;
+    localReportId = typeof raw.reportId === 'string' ? raw.reportId : null;
+    const data = sanitizeSnapshot(raw);
+    applySnapshot(data);
+    return raw;
+  }catch(e){ return null; }
+}
+
+/* ---------- retrato do relatório (salvar / abrir) ---------- */
+function snapshot(){
+  const fields = {};
+  FIELD_KEYS.forEach(k => fields[k] = fieldInputs[k].value);
+  return {
+    date: $('fieldDate').value,
+    turno: $('fieldTurno').value,
+    photo: $('teamPhotoImg').getAttribute('src') || '',
+    fields,
+    evidence: evidenceData()
+  };
+}
+function isEmptySnapshot(s){
+  return !Object.values(s.fields).some(x => (x || '').trim()) && !s.photo && !s.evidence.length;
+}
+function sanitizeSnapshot(d){
+  if(!d || typeof d !== 'object') return null;
+  const fields = {};
+  FIELD_KEYS.forEach(k => { const x = d.fields && d.fields[k]; fields[k] = typeof x === 'string' ? x.slice(0, MAX_FIELD_LEN) : ''; });
+  return {
+    date: validISO(d.date) ? d.date : '',
+    turno: typeof d.turno === 'string' ? d.turno.slice(0, 60) : '',
+    photo: validImgSrc(d.photo) ? d.photo : '',
+    fields,
+    evidence: Array.isArray(d.evidence) ? d.evidence.filter(e => e && validImgSrc(e.src)).slice(0, MAX_EVIDENCE)
+      .map(e => ({src: e.src, caption: typeof e.caption === 'string' ? cleanCell(e.caption, 200) : ''})) : []
+  };
+}
+/* precisa rodar dentro de writeShared() no modo ao vivo */
+function applySnapshot(s){
+  if(!s) return;
+  FIELD_KEYS.forEach(k => { fieldInputs[k].value = s.fields[k] || ''; fieldStores[k].textContent = s.fields[k] || ''; });
+  if(s.date) $('fieldDate').value = s.date;
+  $('fieldTurno').value = s.turno || DEFAULT_TURNO;
+  if(s.photo) $('teamPhotoImg').setAttribute('src', s.photo); else $('teamPhotoImg').removeAttribute('src');
+  $('evidenceStore').replaceChildren(...s.evidence.map(e => makeEvidenceImg(e.src, e.caption)));
+}
+
+/* ==========================================================================
+   HISTÓRICO DE RELATÓRIOS (IndexedDB deste navegador)
+   ========================================================================== */
+const HIST_DB = 'repasse-centro-integrado', HIST_STORE = 'relatorios';
+let histDbPromise = null;
+function histDb(){
+  if(!histDbPromise){
+    histDbPromise = new Promise((resolve, reject) => {
+      if(!window.indexedDB) return reject(new Error('IndexedDB indisponível'));
+      const req = indexedDB.open(HIST_DB, 1);
+      req.onupgradeneeded = () => { if(!req.result.objectStoreNames.contains(HIST_STORE)) req.result.createObjectStore(HIST_STORE, {keyPath:'id'}); };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+      req.onblocked = () => reject(new Error('IndexedDB bloqueado'));
+    });
+    histDbPromise.catch(() => { histDbPromise = null; });
+  }
+  return histDbPromise;
+}
+function histTx(mode, fn){
+  return histDb().then(db => new Promise((resolve, reject) => {
+    const tx = db.transaction(HIST_STORE, mode);
+    let result;
+    const req = fn(tx.objectStore(HIST_STORE));
+    if(req) req.onsuccess = () => { result = req.result; };
+    tx.oncomplete = () => resolve(result);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  }));
+}
+const histAll = () => histTx('readonly', st => st.getAll()).then(list => (list || []).sort((a,b) =>
+  (b.date || '').localeCompare(a.date || '') || (b.savedAt || '').localeCompare(a.savedAt || '')));
+const histPut = entry => histTx('readwrite', st => st.put(entry));
+const histDelete = id => histTx('readwrite', st => st.delete(id));
+
+function currentReportId(){
+  if(standalone){ if(!localReportId) localReportId = newId(); return localReportId; }
+  // ao vivo: um registro por data + turno (todos na página editam o mesmo repasse)
+  return 'live:' + ($('fieldDate').value || 'sem-data') + '|' + norm($('fieldTurno').value).replace(/[^a-z]+/g, '-');
+}
+function statsOf(fields){
+  const os = parseOS(fields.ordensServico);
+  return {
+    os: os.rows.filter(isOSOpen).length + os.leftover.length,
+    alertas: itemsOf(fields.alertas).length,
+    pendencias: itemsOf(fields.pendencias).length,
+    offline: itemsOf(fields.offlinePermanentes).length,
+    concluidas: itemsOf(fields.demandasConcluidas).length
+  };
+}
+let archiveTimer = null, lastArchivedJson = '', histWarned = false;
+function scheduleAutoArchive(){
+  clearTimeout(archiveTimer);
+  archiveTimer = setTimeout(() => archiveNow(true), 2500);
+}
+async function archiveNow(silent){
+  clearTimeout(archiveTimer);
+  const s = snapshot();
+  if(isEmptySnapshot(s)){ if(!silent) showToast('O repasse está vazio: nada para salvar.'); return false; }
+  const json = JSON.stringify(s);
+  const id = currentReportId();
+  if(silent && json === lastArchivedJson) return true;
+  try{
+    await histPut({ id, date: s.date, turno: s.turno, savedAt: new Date().toISOString(), stats: statsOf(s.fields), data: s });
+    lastArchivedJson = json;
+    if(!silent) showToast('Repasse salvo no Histórico.');
+    if(!$('historyDrawer').hidden) renderHistory();
+    return true;
+  }catch(e){
+    console.warn('Histórico indisponível:', e);
+    if(!silent || !histWarned){ histWarned = true; showToast('Não foi possível salvar no Histórico deste navegador.', 3500); }
+    return false;
+  }
+}
+
+let histCache = [];
+async function openHistory(){
+  $('historyDrawer').hidden = false;
+  $('histConfirm').hidden = true;
+  await archiveNow(true);
+  await renderHistory(true);
+  $('histQuery').focus();
+}
+function closeHistory(){ $('historyDrawer').hidden = true; }
+function clearHistoryFilters(){ $('histQuery').value = ''; $('histDate').value = ''; $('histTurno').value = ''; renderHistory(); }
+function histHaystack(e){
+  const d = e.data || {};
+  return norm([fmtDate(e.date), weekday(e.date), e.turno, ...Object.values(d.fields || {}), ...(d.evidence || []).map(x => x.caption)].join(' \n '))
+    .replace(/[^\p{L}\p{N}\n]+/gu, ' ');
+}
+function snippetFor(e, tokens){
+  const t = tokens.find(x => x.length >= 2);
+  if(!t) return '';
+  for(const line of Object.values((e.data && e.data.fields) || {}).join('\n').split('\n')){
+    const n = norm(line).replace(/[^\p{L}\p{N}]+/gu, ' ');
+    if(n.includes(t)){
+      const clean = line.trim().slice(0, 160);
+      const re = new RegExp('(' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'i');
+      return escapeHtml(clean).replace(re, '<mark>$1</mark>');
+    }
+  }
+  return '';
+}
+async function renderHistory(reload){
+  const list = $('histList');
+  if(reload || !histCache.length){
+    try{ histCache = await histAll(); }
+    catch(e){ list.innerHTML = '<p class="hist-empty">Histórico indisponível neste navegador (armazenamento bloqueado).</p>'; return; }
+  }
+  const q = norm($('histQuery').value).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const tokens = q ? q.split(' ') : [];
+  const fDate = $('histDate').value, fTurno = $('histTurno').value;
+  const cur = currentReportId();
+  const items = histCache.filter(e =>
+    (!fDate || e.date === fDate) &&
+    (!fTurno || norm(e.turno).startsWith(fTurno)) &&
+    (!tokens.length || (h => tokens.every(t => h.includes(t)))(histHaystack(e))));
+  if(!histCache.length){ list.innerHTML = '<p class="hist-empty">Nenhum repasse salvo ainda. Os repasses são guardados automaticamente enquanto você edita.</p>'; return; }
+  if(!items.length){ list.innerHTML = '<p class="hist-empty">Nenhum repasse encontrado com esses filtros.</p>'; return; }
+  list.innerHTML = items.map(e => {
+    const st = e.stats || {};
+    const snip = tokens.length ? snippetFor(e, tokens) : '';
+    return `<div class="hist-item ${e.id === cur ? 'current' : ''}">
+      <div style="min-width:0">
+        <h4>${fmtDate(e.date)}${validISO(e.date) ? ` <span style="font-weight:500;color:var(--text-muted)">${weekday(e.date)}</span>` : ''} <span class="tag">${escapeHtml(e.turno || '—')}</span>${e.id === cur ? ' <span class="tag" style="color:var(--brand-red)">em edição</span>' : ''}</h4>
+        <div class="meta">${plural(st.os || 0, 'O.S.', 'O.S.')} · ${plural(st.alertas || 0, 'alerta', 'alertas')} · ${plural(st.pendencias || 0, 'pendência', 'pendências')} · ${st.offline || 0} offline · ${plural(st.concluidas || 0, 'concluída', 'concluídas')}</div>
+        <div class="meta">Salvo em ${escapeHtml(fmtDateTime(e.savedAt))}</div>
+        ${snip ? `<div class="snip">${snip}</div>` : ''}
+      </div>
+      <div class="hist-actions">
+        <button class="btn btn-xs btn-primary" data-open="${escapeHtml(e.id)}" ${isReadOnly || e.id === cur ? 'disabled' : ''}>Abrir</button>
+        <button class="btn btn-xs" data-del="${escapeHtml(e.id)}">Excluir</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+function onHistoryClick(e){
+  const open = e.target.closest('button[data-open]');
+  const del = e.target.closest('button[data-del]');
+  if(open) return askOpenHistory(open.dataset.open);
+  if(del){
+    if(!del.classList.contains('confirming')){
+      del.classList.add('confirming'); del.textContent = 'Confirmar';
+      setTimeout(() => { if(del.isConnected){ del.classList.remove('confirming'); del.textContent = 'Excluir'; } }, 3000);
+      return;
+    }
+    const id = del.dataset.del;
+    histDelete(id).then(() => {
+      if(id === currentReportId()) lastArchivedJson = '';
+      showToast('Repasse excluído do Histórico.');
+      renderHistory(true);
+    }).catch(() => showToast('Não foi possível excluir.'));
+  }
+}
+function askOpenHistory(id){
+  const entry = histCache.find(x => x.id === id);
+  if(!entry) return;
+  if(!artifactCap){ openHistoryEntry(entry); return; }
+  const box = $('histConfirm');
+  box.innerHTML = `<span><strong>Abrir o repasse de ${fmtDate(entry.date)}?</strong> Ele substitui o repasse compartilhado para todas as pessoas com esta página aberta. O atual já está no Histórico.</span>
+    <button class="btn btn-sm btn-primary" id="histConfirmYes">Abrir mesmo assim</button><button class="btn btn-sm" id="histConfirmNo">Cancelar</button>`;
+  box.hidden = false;
+  $('histConfirmYes').onclick = () => { box.hidden = true; openHistoryEntry(entry); };
+  $('histConfirmNo').onclick = () => { box.hidden = true; };
+}
+async function openHistoryEntry(entry){
+  const data = sanitizeSnapshot(entry.data);
+  if(!data){ showToast('Registro inválido.'); return; }
+  await archiveNow(true);
+  await writeShared(() => applySnapshot(data));
+  if(standalone) localReportId = entry.id;
+  lastArchivedJson = JSON.stringify(snapshot());
+  FIELD_KEYS.forEach(k => { if(ROW_EDITORS[k]) reCancel(k); });
+  refreshAll();
+  closeHistory();
+  setMobileTab('edit');
+  showToast(`Repasse de ${fmtDate(entry.date)} aberto para edição.`);
+}
+
+/* backup do histórico (.json) */
+async function saveFile(filename, text, mime){
+  if(downloadsCap){ await downloadsCap.save({ filename, data: text }); return; }
+  const blob = new Blob([text], {type: mime});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+async function exportHistory(){
+  try{
+    await archiveNow(true);
+    const reports = await histAll();
+    if(!reports.length){ showToast('Histórico vazio.'); return; }
+    await saveFile(`historico-repasses-${todayISO()}.json`, JSON.stringify({app:'repasse-centro-integrado', version:1, exportedAt:new Date().toISOString(), reports}), 'application/json');
+    showToast(`Backup com ${plural(reports.length, 'repasse', 'repasses')} exportado.`);
+  }catch(e){ if(!(e && e.code === 'declined')) showToast('Não foi possível exportar o backup.'); }
+}
+async function importHistory(event){
+  const file = event.target.files[0];
+  event.target.value = '';
+  if(!file) return;
+  if(file.size > 200 * 1024 * 1024){ showToast('Arquivo grande demais.'); return; }
+  let parsed;
+  try{ parsed = JSON.parse(await file.text()); }catch(e){ showToast('Arquivo inválido: não é um backup JSON.'); return; }
+  const list = parsed && parsed.app === 'repasse-centro-integrado' && Array.isArray(parsed.reports) ? parsed.reports : null;
+  if(!list){ showToast('Este arquivo não é um backup do Repasse Centro Integrado.'); return; }
+  let ok = 0, skipped = 0;
+  const existing = new Map((await histAll().catch(() => [])).map(e => [e.id, e]));
+  for(const r of list){
+    const data = r && typeof r.id === 'string' && r.id.length < 120 ? sanitizeSnapshot(r.data) : null;
+    if(!data || isEmptySnapshot(data)){ skipped++; continue; }
+    const savedAt = typeof r.savedAt === 'string' && !isNaN(new Date(r.savedAt)) ? r.savedAt : new Date().toISOString();
+    const prev = existing.get(r.id);
+    if(prev && (prev.savedAt || '') >= savedAt){ skipped++; continue; }
+    try{ await histPut({ id: r.id, date: data.date, turno: data.turno, savedAt, stats: statsOf(data.fields), data }); ok++; }
+    catch(e){ skipped++; }
+  }
+  showToast(`${plural(ok, 'repasse importado', 'repasses importados')}${skipped ? ` · ${skipped} ignorado(s)` : ''}.`, 3500);
+  renderHistory(true);
 }
 
 /* ---------- texto para WhatsApp / e-mail ---------- */
 function buildReportText(){
   const d = reportData();
+  const s = computeStats();
   const out = [];
   const head = t => { out.push(''); out.push(`*${t.toUpperCase()}*`); };
-  const list = (text, empty) => { const l = linesOf(text); if(l.length) l.forEach(x => out.push('• ' + x)); else out.push('_' + empty + '_'); };
+  const list = (text, empty) => { const l = itemsOf(text); if(l.length) l.forEach(x => out.push('• ' + x)); else out.push('_' + (noneNoteOf(text) || empty) + '_'); };
   out.push('*RELATÓRIO OPERACIONAL — CENTRO INTEGRADO*');
-  out.push(`Data: ${fmtDate(d.date)}${d.date ? ' (' + weekday(d.date) + ')' : ''} · Turno: ${d.turno || '—'}`);
+  out.push(`Data: ${fmtDate(d.date)}${validISO(d.date) ? ' (' + weekday(d.date) + ')' : ''} · Turno: ${d.turno || '—'}`);
   out.push(`Operadores: ${namesOf(v('operadores')).join(', ') || '—'}`);
   out.push(`Repasse: ${namesOf(v('repasse')).join(', ') || '—'}`);
+  out.push('');
+  out.push(`O.S. em aberto: ${s.nOS} · Offline: ${s.nOff} · Instáveis à noite: ${s.nNoite} · Alertas: ${s.nAlert} · Pendências: ${s.nPend} · Concluídas: ${s.nDone}`);
   head('Alertas'); list(v('alertas'), 'Nenhum alerta.');
   head('Pendências imediatas'); list(v('pendencias'), 'Nenhuma pendência.');
   const lem = blocksOf(v('lembretes'));
   if(lem.length){
     head('Lembretes');
-    lem.forEach((b, i) => { const ls = b.split('\n').map(s=>s.trim()).filter(Boolean); if(i) out.push(''); out.push('*' + ls[0] + '*'); ls.slice(1).forEach(x => out.push(x)); });
+    lem.forEach((b, i) => { const ls = b.split('\n').map(x=>x.trim()).filter(Boolean); if(i) out.push(''); out.push('*' + ls[0] + '*'); ls.slice(1).forEach(x => out.push(x)); });
   }
   head('Pontos que permanecem offline'); list(v('offlinePermanentes'), 'Nenhum.');
   head('Pontos que perdem conexão à noite'); list(v('offlineNoturno'), 'Nenhum.');
   if(v('offlineNoturnoNota').trim()) out.push('_' + v('offlineNoturnoNota').trim() + '_');
+  if(itemsOf(v('offlineInstaveis')).length){ head('Equipamentos com instabilidade'); list(v('offlineInstaveis'), 'Nenhum.'); }
+  if(itemsOf(v('offlineHistorico')).length){ head('Histórico de acompanhamento'); list(v('offlineHistorico'), 'Nenhum.'); }
   head('Observações'); list(v('observacoes'), 'Nenhuma.');
   head('Demandas concluídas'); list(v('demandasConcluidas'), 'Nenhuma.');
-  head('Novas solicitações de bases e intercomunicador'); list(v('intercomunicadores'), 'Nenhuma.');
-  head(`Ordens de serviço em aberto (${linesOf(v('ordensServico')).length})`); list(v('ordensServico'), 'Nenhuma.');
+  head('Novas solicitações de bases e intercomunicador');
+  out.push(`Pendentes (${s.basesPend}):`); list(v('intercomunicadores'), 'Nenhuma.');
+  out.push(`Finalizadas: ${s.basesFin} · Total: ${s.basesTotal}`);
+  head(`Ordens de serviço em aberto (${s.nOS})`);
+  const open = s.os.rows.filter(isOSOpen);
+  if(!open.length && !s.os.leftover.length) out.push('_Nenhuma._');
+  open.forEach(r => out.push(`• O.S ${r.os}${r.conta ? ' (conta ' + r.conta + ')' : ''} — ${r.local}${r.cliente ? ' (' + r.cliente + ')' : ''}${r.tipo ? ' — ' + r.tipo : ''}${r.status ? ' [' + r.status + ']' : ''}`));
+  s.os.leftover.forEach(x => out.push('• ' + x.text));
   return out.join('\n');
 }
 async function copyReportText(){
@@ -870,22 +1830,36 @@ async function copyReportText(){
   }
 }
 
-/* ---------- baixar relatório (para imprimir / salvar em PDF) ---------- */
+/* ---------- PDF / impressão ---------- */
+function pdfFileName(){
+  const d = reportData();
+  const turno = norm(d.turno).startsWith('noturno') ? 'noturno-diurno' : (norm(d.turno).startsWith('diurno') ? 'diurno-noturno' : 'turno');
+  return `Relatorio-Operacional-Centro-Integrado-${d.date || todayISO()}-${turno}`;
+}
+function printReport(asPdf){
+  renderPreview();
+  const prevTitle = document.title;
+  document.title = pdfFileName(); // nome sugerido do arquivo PDF
+  const restore = () => { document.title = prevTitle; window.removeEventListener('afterprint', restore); };
+  window.addEventListener('afterprint', restore);
+  if(asPdf) showToast('Na janela de impressão, escolha "Salvar como PDF".', 4000);
+  setTimeout(() => { window.print(); setTimeout(restore, 1000); }, asPdf ? 350 : 50);
+}
+function exportPdf(){ printReport(true); }
+
+/* ---------- baixar relatório (modo ao vivo, para imprimir / salvar em PDF) ---------- */
 function standaloneHtml(){
   const css = [...document.querySelectorAll('style')].map(s => s.textContent).join('\n');
   const d = reportData();
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Relatório Operacional ${fmtDate(d.date)}</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<title>${escapeHtml(pdfFileName())}</title>
 <style>${css}
 :root{color-scheme:light}
-body{background:#fff;max-width:900px;margin:0 auto;}
-@media print{ @page{margin:12mm} .rep-bar,.rep-footer,.rep-table th,.due,.flag,.os,.rep-highlight{-webkit-print-color-adjust:exact;print-color-adjust:exact;} .rep-section{break-inside:auto} .rep-bar{break-after:avoid} tr{break-inside:avoid} }
+body{background:#fff;max-width:820px;margin:0 auto;}
 </style></head><body><div class="report-doc">${buildReportHtml()}</div></body></html>`;
 }
 async function downloadReport(){
-  const d = reportData();
-  const base = `relatorio-centro-integrado-${d.date || todayISO()}`;
+  const base = pdfFileName();
   if(!downloadsCap){ showToast('Download indisponível aqui. Use "Copiar para WhatsApp".'); return; }
   try{
     await downloadsCap.save({ filename: base + '.html', data: standaloneHtml() });
@@ -913,39 +1887,57 @@ function handleRemoteEdit(){
   });
   renderPreview();
   updateCounts();
+  Object.keys(ROW_EDITORS).forEach(k => { if(!$('re_' + k).contains(document.activeElement)) renderRowList(k); });
+  renderEvidenceList();
 }
 
 /* ---------- início ---------- */
 async function init(){
   FIELD_KEYS.forEach(key => {
-    fieldInputs[key] = document.getElementById('field_' + key);
-    fieldStores[key] = document.getElementById('store_' + key);
+    fieldInputs[key] = $('field_' + key);
+    fieldStores[key] = $('store_' + key);
     fieldInputs[key].value = fieldStores[key].textContent;
   });
-  renderPreview();
-  updateCounts();
+  Object.keys(ROW_EDITORS).forEach(buildRowEditor);
+  $('evidenceList').addEventListener('input', onEvidenceListInput);
+  $('evidenceList').addEventListener('click', onEvidenceListClick);
+  $('histList').addEventListener('click', onHistoryClick);
+  document.addEventListener('keydown', e => { if(e.key === 'Escape' && !$('historyDrawer').hidden) closeHistory(); });
+  window.addEventListener('beforeprint', () => { $('reportDoc').innerHTML = buildReportHtml(); });
+  refreshAll();
 
   document.addEventListener('claude:edit', handleRemoteEdit);
   document.addEventListener('claude:sync-lost', () => setSyncStatus('pending', 'Conexão instável, tentando de novo'));
 
   const use = window.claude && typeof window.claude.use === 'function' ? window.claude.use.bind(window.claude) : null;
+  inClaude = !!use;
   if(use){
     [artifactCap, downloadsCap] = await Promise.all([
       use('artifact').catch(() => null),
       use('downloads').catch(() => null)
     ]);
   }
-  if(!downloadsCap) document.getElementById('downloadBtn').hidden = true;
+  if(!downloadsCap) $('downloadBtn').hidden = true;
+  if(!use){ $('pdfBtn').hidden = false; $('printBtn').hidden = false; }
   if(!artifactCap){
     standalone = true;
-    if(!use){ document.getElementById('printBtn').hidden = false; }
     loadLocal();
-    if(!document.getElementById('fieldDate').value) document.getElementById('fieldDate').value = todayISO();
-    renderPreview();
-    updateCounts();
+    if(!localReportId) localReportId = newId();
+    if(!$('fieldDate').value) $('fieldDate').value = todayISO();
+    // fotos que não couberam no rascunho voltam do Histórico
+    if(!evidenceData().length){
+      try{
+        const entry = (await histAll()).find(x => x.id === localReportId);
+        const data = entry && sanitizeSnapshot(entry.data);
+        if(data && data.evidence.length) $('evidenceStore').replaceChildren(...data.evidence.map(e => makeEvidenceImg(e.src, e.caption)));
+      }catch(e){}
+    }
+    lastArchivedJson = JSON.stringify(snapshot());
+    refreshAll();
     setSyncStatus('readonly', 'Salvo neste navegador');
     return;
   }
+  refreshAll();
   // sondagem silenciosa para detectar cedo se esta visualização é só leitura
   artifactCap.sync(() => {}).catch(handleSyncError);
 }
